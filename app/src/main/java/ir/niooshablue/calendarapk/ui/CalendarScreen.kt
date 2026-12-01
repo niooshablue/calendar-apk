@@ -2,8 +2,8 @@ package ir.niooshablue.calendarapk.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -131,14 +132,18 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
     fun animateView(target: Float) {
         animJob?.cancel()
         animJob = scope.launch {
-            animate(
-                view,
-                target.coerceIn(0f, 2f),
+            val t = target.coerceIn(0f, 2f)
+            val anim = Animatable(view)
+            val sync = launch { snapshotFlow { anim.value }.collect { view = it.coerceIn(0f, 2f) } }
+            anim.animateTo(
+                t,
                 spring(
-                    dampingRatio = if (target < 0.5f) Spring.DampingRatioNoBouncy else Spring.DampingRatioLowBouncy,
+                    dampingRatio = if (t < 0.5f) Spring.DampingRatioNoBouncy else Spring.DampingRatioLowBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 )
-            ) { v, _ -> view = v.coerceIn(0f, 2f) }
+            )
+            sync.cancel()
+            view = t
         }
     }
 
