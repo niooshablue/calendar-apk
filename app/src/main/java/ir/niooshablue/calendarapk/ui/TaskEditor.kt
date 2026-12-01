@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -35,14 +31,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import ir.niooshablue.calendarapk.AppViewModel
 import ir.niooshablue.calendarapk.data.TaskEntity
 
 @Composable
 fun TaskEditorDialog(
     initial: TaskEntity,
     isNew: Boolean,
-    vm: AppViewModel,
+    onSave: (TaskEntity) -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onDuplicateTo: (TaskEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
     var courtBranch by remember { mutableStateOf(initial.courtBranch) }
@@ -50,142 +47,112 @@ fun TaskEditorDialog(
     var client by remember { mutableStateOf(initial.client) }
     var subject by remember { mutableStateOf(initial.subject) }
     var description by remember { mutableStateOf(initial.description) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    fun current(): TaskEntity = initial.copy(
+        courtBranch = courtBranch.trim(),
+        caseNumber = caseNumber.trim(),
+        client = client.trim(),
+        subject = subject.trim(),
+        description = description.trim()
+    )
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp)
-                .imePadding()
-                .navigationBarsPadding(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "بستن")
+                    }
                     Text(
                         if (isNew) "کار جدید" else "ویرایش کار",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.Close, contentDescription = "بستن")
-                    }
                 }
-
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedTextField(
                         value = subject,
                         onValueChange = { subject = it },
-                        label = { Text("موضوع *") },
+                        label = { Text("موضوع") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = courtBranch,
                         onValueChange = { courtBranch = it },
                         label = { Text("شعبه دادگاه") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = caseNumber,
                         onValueChange = { caseNumber = it },
                         label = { Text("شماره پرونده") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = client,
                         onValueChange = { client = it },
                         label = { Text("موکل") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("توضیح") },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
                 }
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    OutlinedButton(
                         onClick = {
-                            vm.saveTask(
-                                initial.copy(
-                                    courtBranch = courtBranch.trim(),
-                                    caseNumber = caseNumber.trim(),
-                                    client = client.trim(),
-                                    subject = subject.trim(),
-                                    description = description.trim()
+                            onDuplicateTo(
+                                current().copy(
+                                    id = 0L,
+                                    subject = (if (subject.isBlank()) "کار" else subject.trim()) + " (کپی)"
                                 )
                             )
-                            onDismiss()
                         },
-                        enabled = subject.isNotBlank(),
                         modifier = Modifier.weight(1f)
-                    ) { Text("ذخیره") }
-                    if (!isNew) {
+                    ) { Text("تکثیر") }
+                    if (onDelete != null) {
                         OutlinedButton(
-                            onClick = {
-                                vm.duplicateTask(initial)
-                                onDismiss()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("تکثیر") }
-                        OutlinedButton(
-                            onClick = { showDeleteConfirm = true },
+                            onClick = { onDelete() },
                             modifier = Modifier.weight(1f)
                         ) { Text("حذف", color = MaterialTheme.colorScheme.error) }
                     }
+                    Button(
+                        onClick = { onSave(current()) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("ذخیره") }
                 }
             }
         }
-    }
-
-    if (showDeleteConfirm) {
-        ConfirmDialog(
-            title = "حذف کار",
-            message = "این کار حذف شود؟",
-            confirmLabel = "حذف",
-            onConfirm = {
-                vm.deleteTask(initial)
-                onDismiss()
-            },
-            onDismiss = { showDeleteConfirm = false }
-        )
     }
 }

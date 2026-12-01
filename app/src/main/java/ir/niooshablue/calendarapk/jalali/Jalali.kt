@@ -21,6 +21,14 @@ fun String.toFa(): String {
 
 fun Int.twoFa(): String = toString().padStart(2, '0').toFa()
 
+fun String.toLatinDigits(): String = map { c ->
+    when (c) {
+        in '۰'..'۹' -> '0' + (c - '۰')
+        in '٠'..'٩' -> '0' + (c - '٠')
+        else -> c
+    }
+}.joinToString("")
+
 object Jalali {
 
     val monthNames = listOf(

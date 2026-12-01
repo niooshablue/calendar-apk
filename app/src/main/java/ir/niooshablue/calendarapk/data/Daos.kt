@@ -27,8 +27,14 @@ interface EventDao {
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
+    @Query("SELECT * FROM tasks ORDER BY sortOrder, id")
     fun all(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks ORDER BY sortOrder, id")
+    suspend fun allOnce(): List<TaskEntity>
+
+    @Query("SELECT MAX(sortOrder) FROM tasks")
+    suspend fun maxOrder(): Long?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(t: TaskEntity): Long

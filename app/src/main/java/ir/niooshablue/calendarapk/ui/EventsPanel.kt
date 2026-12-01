@@ -1,13 +1,13 @@
 package ir.niooshablue.calendarapk.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,8 +30,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,13 +50,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.niooshablue.calendarapk.data.EventEntity
 import ir.niooshablue.calendarapk.data.EventType
+import ir.niooshablue.calendarapk.data.Recurrence
+import ir.niooshablue.calendarapk.jalali.Holidays
+import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
 
 private sealed class RowItem {
-    data class MonthHeader(val text: String) : RowItem()
-    data class DayHeader(val text: String) : RowItem()
-    data class Event(val e: EventEntity) : RowItem()
+    abstract val key: String
+    abstract val sortKey: Long
+
+    data class Month(
+        override val key: String,
+        override val sortKey: Long,
+        val text: String
+    ) : RowItem()
+
+    data class Day(
+        override val key: String,
+        override val sortKey: Long,
+        val d: JDate,
+        val text: String,
+        val holiday: String?,
+        val count: Int
+    ) : RowItem()
+
+    data class Event(
+        override val key: String,
+        override val sortKey: Long,
+        val e: EventEntity,
+        val d: JDate
+    ) : RowItem()
 }
 
 private fun matchesQuery(e: EventEntity, q: String): Boolean =
@@ -60,26 +89,55 @@ private fun matchesQuery(e: EventEntity, q: String): Boolean =
         e.client, e.caseSubject, e.courtBranch, e.rulingDate
     ).any { it.contains(q, ignoreCase = true) }
 
-private fun buildRows(events: List<EventEntity>, query: String): List<RowItem> {
+private fun buildRows(
+    events: List<EventEntity>,
+    query: String,
+    holidaysEnabled: Boolean,
+    today: JDate
+): List<RowItem> {
     val filtered = events.filter { matchesQuery(it, query) }
-        .sortedWith(compareBy({ it.jy }, { it.jm }, { it.jd }, { it.hour }, { it.minute }))
+    val from = today
+    val to = Recurrence.addDays(today, 1095)
+    val occs = filtered
+        .flatMap { e -> Recurrence.occurrences(e, from, to).map { e to it } }
+        .sortedWith(
+            compareBy(
+                { Recurrence.sortKey(it.second) },
+                { it.first.hour },
+                { it.first.minute },
+                { it.first.id }
+            )
+        )
+    val dayCounts = occs.groupBy { Recurrence.dateKey(it.second) }
+        .mapValues { it.value.size }
     val rows = mutableListOf<RowItem>()
     var lastMonth = ""
     var lastDay = ""
-    for (e in filtered) {
-        val monthKey = "${e.jy}-${e.jm}"
+    for ((e, d) in occs) {
+        val monthKey = "${d.jy}-${d.jm}"
         if (monthKey != lastMonth) {
-            rows += RowItem.MonthHeader(Jalali.monthTitle(e.jy, e.jm))
+            rows += RowItem.Month(
+                "m$monthKey",
+                Recurrence.sortKey(d.withDay(1)),
+                Jalali.monthTitle(d.jy, d.jm)
+            )
             lastMonth = monthKey
             lastDay = ""
         }
-        val dayKey = "${e.jy}-${e.jm}-${e.jd}"
+        val dayKey = "${d.jy}-${d.jm}-${d.jd}"
         if (dayKey != lastDay) {
-            val wd = Jalali.weekdayName(e.jy, e.jm, e.jd)
-            rows += RowItem.DayHeader("$wd ${e.jd.toFa()} ${Jalali.monthNames[e.jm - 1]}")
+            val holiday = if (holidaysEnabled) Holidays.of(d.jy, d.jm, d.jd) else null
+            rows += RowItem.Day(
+                "d$dayKey",
+                Recurrence.sortKey(d),
+                d,
+                "${Jalali.weekdayName(d.jy, d.jm, d.jd)} ${d.jd.toFa()} ${Jalali.monthNames[d.jm - 1]}",
+                holiday,
+                dayCounts[dayKey] ?: 0
+            )
             lastDay = dayKey
         }
-        rows += RowItem.Event(e)
+        rows += RowItem.Event("e${e.id}-$dayKey", Recurrence.sortKey(d), e, d)
     }
     return rows
 }
@@ -88,12 +146,25 @@ private fun buildRows(events: List<EventEntity>, query: String): List<RowItem> {
 fun EventsPanel(
     modifier: Modifier = Modifier,
     events: List<EventEntity>,
-    onEdit: (EventEntity) -> Unit,
-    onDuplicate: (EventEntity) -> Unit,
-    onDelete: (EventEntity) -> Unit
+    scrollRequest: Pair<JDate, Int>?,
+    holidaysEnabled: Boolean,
+    onEdit: (EventEntity, JDate) -> Unit,
+    onCopy: (EventEntity) -> Unit,
+    onDelete: (EventEntity, JDate) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val rows = remember(events, query) { buildRows(events, query) }
+    val today = remember { Jalali.today() }
+    val rows = remember(events, query, holidaysEnabled, today) {
+        buildRows(events, query, holidaysEnabled, today)
+    }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(scrollRequest) {
+        val req = scrollRequest ?: return@LaunchedEffect
+        val targetKey = Recurrence.sortKey(req.first)
+        val idx = rows.indexOfFirst { it.sortKey >= targetKey }
+        if (idx >= 0) listState.animateScrollToItem(idx)
+    }
 
     Column(
         modifier = modifier
@@ -118,89 +189,62 @@ fun EventsPanel(
                 "رویدادها",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 "${events.size.toFa()} رویداد",
-                style = MaterialTheme.typography.labelMedium,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            placeholder = { Text("جستجو در رویدادها...", fontSize = 14.sp) },
+            placeholder = { Text("جستجو در رویدادها…", fontSize = 13.sp) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Filled.Close, contentDescription = "پاک کردن")
+                    }
+                }
+            },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface
+            )
         )
-
         if (rows.isEmpty()) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .fillMaxWidth()
+                    .padding(top = 40.dp),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Icon(
-                    Icons.Filled.EventNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(48.dp)
-                )
-                Spacer(Modifier.height(8.dp))
                 Text(
-                    if (query.isBlank()) "هنوز رویدادی ثبت نشده است"
-                    else "رویدادی برای جستجوی شما یافت نشد",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "رویدادی برای نمایش نیست",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp
                 )
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
             ) {
-                items(rows) { row ->
-                    when (row) {
-                        is RowItem.MonthHeader -> Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 14.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                row.text,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(1.dp)
-                                    .background(MaterialTheme.colorScheme.outline)
-                            )
-                        }
-                        is RowItem.DayHeader -> Text(
-                            row.text,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        is RowItem.Event -> EventCard(
-                            e = row.e,
-                            onClick = { onEdit(row.e) },
-                            onDuplicate = { onDuplicate(row.e) },
-                            onDelete = { onDelete(row.e) }
-                        )
+                items(rows, key = { it.key }, contentType = { it::class.simpleName }) { item ->
+                    when (item) {
+                        is RowItem.Month -> MonthHeader(item)
+                        is RowItem.Day -> DayHeader(item)
+                        is RowItem.Event -> EventRow(item, onEdit, onCopy, onDelete)
                     }
                 }
             }
@@ -209,107 +253,153 @@ fun EventsPanel(
 }
 
 @Composable
-private fun LazyItemScope.EventCard(
-    e: EventEntity,
-    onClick: () -> Unit,
-    onDuplicate: () -> Unit,
-    onDelete: () -> Unit
+private fun MonthHeader(item: RowItem.Month) {
+    Surface(
+        modifier = Modifier
+            .padding(top = 12.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Text(
+            item.text,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    }
+}
+
+@Composable
+private fun DayHeader(item: RowItem.Day) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            item.text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (item.holiday != null) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurface
+        )
+        if (item.holiday != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                item.holiday,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 11.sp
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "${item.count.toFa()} رویداد",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun LazyItemScope.EventRow(
+    item: RowItem.Event,
+    onEdit: (EventEntity, JDate) -> Unit,
+    onCopy: (EventEntity) -> Unit,
+    onDelete: (EventEntity, JDate) -> Unit
 ) {
+    val e = item.e
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = 3.dp)
             .animateItem(),
-        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        onClick = onClick
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .width(5.dp)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(3.dp))
                     .background(Color(e.color))
             )
             Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        e.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (e.eventType != EventType.NORMAL) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (e.eventType == EventType.COURT) "دادگاه" else "تجدیدنظرخواهی",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier
-                                .background(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onEdit(e, item.d) }
+            ) {
                 Text(
-                    buildString {
-                        append("ساعت ${formatTime(e.hour, e.minute)}")
-                        if (e.location.isNotBlank()) append(" • ${e.location}")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    e.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val info = when (e.eventType) {
-                    EventType.COURT -> listOf(
-                        if (e.courtBranch.isNotBlank()) "شعبه ${e.courtBranch}" else null,
-                        if (e.caseNumber.isNotBlank()) "پرونده ${e.caseNumber}" else null,
-                        if (e.client.isNotBlank()) "موکل: ${e.client}" else null
-                    ).filterNotNull().joinToString(" • ")
-                    EventType.APPEAL -> listOf(
-                        if (e.caseNumber.isNotBlank()) "پرونده ${e.caseNumber}" else null,
-                        if (e.client.isNotBlank()) "موکل: ${e.client}" else null,
-                        if (e.rulingDate.isNotBlank()) "ابلاغ: ${e.rulingDate.toFa()}" else null
-                    ).filterNotNull().joinToString(" • ")
-                    else -> ""
-                }
-                if (info.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        info,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        formatTime(e.hour, e.minute),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
                     )
+                    if (e.location.isNotBlank()) {
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            e.location,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    when (e.eventType) {
+                        EventType.COURT -> Text(
+                            "دادگاه",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        EventType.APPEAL -> Text(
+                            "تجدیدنظر",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
-            IconButton(onClick = onDuplicate) {
+            IconButton(onClick = { onCopy(e) }, modifier = Modifier.size(34.dp)) {
                 Icon(
                     Icons.Filled.ContentCopy,
                     contentDescription = "تکثیر",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = { onDelete(e, item.d) }, modifier = Modifier.size(34.dp)) {
                 Icon(
                     Icons.Filled.Delete,
                     contentDescription = "حذف",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.error
                 )
             }
         }

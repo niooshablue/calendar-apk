@@ -22,6 +22,20 @@ object TaskStatus {
     const val ARCHIVED = 2
 }
 
+object RepeatType {
+    const val NONE = 0
+    const val DAILY = 1
+    const val WEEKLY = 2
+    const val MONTHLY = 3
+
+    fun label(t: Int): String = when (t) {
+        DAILY -> "هر روز"
+        WEEKLY -> "هر هفته"
+        MONTHLY -> "هر ماه"
+        else -> "بدون تکرار"
+    }
+}
+
 @Entity(tableName = "events")
 data class EventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -43,7 +57,12 @@ data class EventEntity(
     val rem1Type: Int = ReminderType.NONE,
     val rem1Millis: Long = 0L,
     val rem2Type: Int = ReminderType.NONE,
-    val rem2Millis: Long = 0L
+    val rem2Millis: Long = 0L,
+    val repeatType: Int = RepeatType.NONE,
+    val repeatEndJy: Int = 0,
+    val repeatEndJm: Int = 0,
+    val repeatEndJd: Int = 0,
+    val excludedDates: String = ""
 )
 
 @Entity(tableName = "tasks")
@@ -55,5 +74,6 @@ data class TaskEntity(
     val subject: String = "",
     val description: String = "",
     val status: Int = TaskStatus.ACTIVE,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val sortOrder: Long = 0
 )

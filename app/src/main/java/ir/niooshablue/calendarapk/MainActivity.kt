@@ -5,39 +5,42 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.niooshablue.calendarapk.notifications.Notifier
 import ir.niooshablue.calendarapk.ui.CalendarScreen
+import ir.niooshablue.calendarapk.ui.SettingsScreen
 import ir.niooshablue.calendarapk.ui.TasksScreen
 import ir.niooshablue.calendarapk.ui.theme.CalendarTheme
+import ir.niooshablue.calendarapk.ui.theme.HolidayStore
+import ir.niooshablue.calendarapk.ui.theme.ThemeStore
 
 class MainActivity : ComponentActivity() {
 
@@ -47,9 +50,23 @@ class MainActivity : ComponentActivity() {
         Notifier.ensure(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                CalendarTheme {
+                val context = LocalContext.current
+                var themeIndex by rememberSaveable { mutableIntStateOf(ThemeStore.get(context)) }
+                var holidaysEnabled by rememberSaveable { mutableStateOf(HolidayStore.get(context)) }
+                CalendarTheme(themeIndex) {
                     NotificationPermissionRequester()
-                    AppRoot()
+                    AppRoot(
+                        themeIndex = themeIndex,
+                        holidaysEnabled = holidaysEnabled,
+                        onThemeChange = {
+                            themeIndex = it
+                            ThemeStore.set(context, it)
+                        },
+                        onHolidaysChange = {
+                            holidaysEnabled = it
+                            HolidayStore.set(context, it)
+                        }
+                    )
                 }
             }
         }
@@ -73,9 +90,14 @@ private fun NotificationPermissionRequester() {
 }
 
 @Composable
-private fun AppRoot(vm: AppViewModel = viewModel()) {
+private fun AppRoot(
+    vm: AppViewModel = viewModel(),
+    themeIndex: Int,
+    holidaysEnabled: Boolean,
+    onThemeChange: (Int) -> Unit,
+    onHolidaysChange: (Boolean) -> Unit
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val container = MaterialTheme.colorScheme.primary.toArgb()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -92,15 +114,27 @@ private fun AppRoot(vm: AppViewModel = viewModel()) {
                     icon = { Icon(Icons.Filled.List, contentDescription = null) },
                     label = { Text("کارها") }
                 )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    label = { Text("تنظیمات") }
+                )
             }
         }
     ) { pad ->
-        Column(Modifier.fillMaxSize()) {
-            androidx.compose.animation.Crossfade(targetState = tab, label = "tabs") { t ->
-                when (t) {
-                    0 -> CalendarScreen(vm, pad)
-                    else -> TasksScreen(vm, pad)
-                }
+        Crossfade(targetState = tab, label = "tabs") { t ->
+            when (t) {
+                0 -> CalendarScreen(vm, pad, holidaysEnabled)
+                1 -> TasksScreen(vm, pad)
+                else -> SettingsScreen(
+                    vm = vm,
+                    pad = pad,
+                    themeIndex = themeIndex,
+                    onThemeChange = onThemeChange,
+                    holidaysEnabled = holidaysEnabled,
+                    onHolidaysChange = onHolidaysChange
+                )
             }
         }
     }

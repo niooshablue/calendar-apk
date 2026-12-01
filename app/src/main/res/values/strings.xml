@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">تقویم شمسی</string>
+    <string name="widget_title">تقویم امروز</string>
+    <string name="widget_no_events">رویدادی برای امروز ثبت نشده است</string>
 </resources>

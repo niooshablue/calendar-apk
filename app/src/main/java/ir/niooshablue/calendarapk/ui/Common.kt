@@ -169,3 +169,31 @@ fun millisToJalaliText(millis: Long): String {
 }
 
 private fun twoDigits(n: Int): String = String.format(Locale.US, "%02d", n).toFa()
+
+@Composable
+fun RecurringDeleteDialog(
+    onDeleteAll: () -> Unit,
+    onDeleteOne: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("حذف رویداد تکرارشونده") },
+        text = { Text("همه تکرارهای این رویداد حذف شوند یا فقط همین مورد؟") },
+        confirmButton = {
+            TextButton(onClick = { onDeleteAll(); onDismiss() }) {
+                Text("همه موارد", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onDeleteOne(); onDismiss() }) {
+                    Text("فقط همین مورد")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("انصراف")
+                }
+            }
+        }
+    )
+}
