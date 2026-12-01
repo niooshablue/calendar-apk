@@ -76,6 +76,7 @@ private data class TaskEditorState(
 
 private val filterNames = listOf("در جریان", "انجام‌شده", "بایگانی")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(vm: AppViewModel, pad: PaddingValues) {
     val tasks by vm.tasks.collectAsState()
@@ -264,6 +265,7 @@ fun TasksScreen(vm: AppViewModel, pad: PaddingValues) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskCard(
     t: TaskEntity,
@@ -431,6 +433,7 @@ private fun ActionText(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InfoChip(icon: ImageVector, label: String, value: String) {
     Surface(

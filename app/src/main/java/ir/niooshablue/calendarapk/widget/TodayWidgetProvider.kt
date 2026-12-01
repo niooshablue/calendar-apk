@@ -29,7 +29,9 @@ class TodayWidgetProvider : AppWidgetProvider() {
                     val events = AppDatabase.get(app).eventDao().allOnce()
                     val today = Jalali.today()
                     val dayEvents = events
-                        .flatMap { Recurrence.occurrences(it, today, today) }
+                        .mapNotNull { e ->
+                            Recurrence.occurrences(e, today, today).firstOrNull()?.let { e }
+                        }
                         .sortedBy { it.hour * 60 + it.minute }
                     val holiday = Holidays.of(today.jy, today.jm, today.jd)
                     val dateText = buildString {
