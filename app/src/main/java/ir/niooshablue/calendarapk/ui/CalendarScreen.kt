@@ -3,8 +3,10 @@ package ir.niooshablue.calendarapk.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.niooshablue.calendarapk.AppViewModel
@@ -172,8 +175,10 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
         val dragRange = with(density) { (rowH * 1.3f).toPx() }
         val weekF = view.coerceIn(0f, 1f)
         val fullF = (view - 1f).coerceIn(0f, 1f)
+        val maxGridH = maxHeight - headerH - weekdayH
         val monthGridH = rowH * (1f + (weeksCount - 1) * weekF)
-        val gridH = monthGridH + (maxHeight - headerH - weekdayH - monthGridH) * fullF
+        val gridH = monthGridH + (maxGridH - monthGridH) * fullF
+        val cellH = rowH + (maxGridH - rowH * weeksCount) / weeksCount * fullF
         val corner = 26.dp * (1f - fullF)
         val calShape = RoundedCornerShape(bottomStart = corner, bottomEnd = corner)
         LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -304,12 +309,15 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                         transitionSpec = {
                             val forward =
                                 Recurrence.sortKey(targetState) > Recurrence.sortKey(initialState)
+                            val move = tween<IntOffset>(280, easing = FastOutSlowInEasing)
+                            val fadeInSpec = tween<Float>(220, easing = FastOutSlowInEasing)
+                            val fadeOutSpec = tween<Float>(160, easing = FastOutSlowInEasing)
                             if (forward) {
-                                (slideInHorizontally { it / 3 } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { -it / 3 } + fadeOut())
+                                (slideInHorizontally(move) { it } + fadeIn(fadeInSpec)) togetherWith
+                                    (slideOutHorizontally(move) { -it } + fadeOut(fadeOutSpec))
                             } else {
-                                (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith
-                                    (slideOutHorizontally { it / 3 } + fadeOut())
+                                (slideInHorizontally(move) { -it } + fadeIn(fadeInSpec)) togetherWith
+                                    (slideOutHorizontally(move) { it } + fadeOut(fadeOutSpec))
                             }
                         }
                     ) { m ->
@@ -320,8 +328,9 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                             today = today,
                             holidaysEnabled = holidaysEnabled,
                             expanded = weekF,
+                            full = fullF,
                             weekIndex = weekIndexFor(m),
-                            rowH = rowH,
+                            rowH = cellH,
                             onSelect = { d ->
                                 selected = d
                                 scrollRequest = d to ((scrollRequest?.second ?: 0) + 1)
@@ -438,6 +447,7 @@ fun MonthGrid(
     today: JDate,
     holidaysEnabled: Boolean,
     expanded: Float,
+    full: Float,
     weekIndex: Int,
     rowH: Dp,
     onSelect: (JDate) -> Unit
@@ -485,6 +495,7 @@ fun MonthGrid(
                             today = today,
                             holiday = holidayMap[day],
                             expanded = expanded,
+                            full = full,
                             onSelect = onSelect
                         )
                     }
@@ -504,6 +515,7 @@ fun RowScope.DayCell(
     today: JDate,
     holiday: String?,
     expanded: Float,
+    full: Float,
     onSelect: (JDate) -> Unit
 ) {
     val isToday = today.jy == month.jy && today.jm == month.jm && today.jd == day
@@ -527,7 +539,7 @@ fun RowScope.DayCell(
         Spacer(Modifier.height(3.dp))
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(30.dp + 10.dp * full)
                 .clip(CircleShape)
                 .background(
                     when {
@@ -540,7 +552,7 @@ fun RowScope.DayCell(
         ) {
             Text(
                 day.toFa(),
-                fontSize = 13.sp,
+                fontSize = 13.sp + 4.sp * full,
                 fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -551,12 +563,12 @@ fun RowScope.DayCell(
             )
         }
         if (expanded > 0.55f) {
-            dayEvents.take(2).forEach { (e, _) ->
+            dayEvents.take(if (full > 0.5f) 3 else 2).forEach { (e, _) ->
                 Text(
                     e.title,
-                    fontSize = 9.sp,
-                    lineHeight = 12.sp,
-                    maxLines = 1,
+                    fontSize = 9.sp + 4.sp * full,
+                    lineHeight = 12.sp + 5.sp * full,
+                    maxLines = if (full > 0.5f) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     color = Color.White,
@@ -567,6 +579,19 @@ fun RowScope.DayCell(
                         .clip(RoundedCornerShape(5.dp))
                         .background(Color(e.color))
                         .padding(horizontal = 2.dp, vertical = 1.dp)
+                )
+            }
+            if (holiday != null) {
+                Text(
+                    holiday,
+                    fontSize = 8.sp + 3.sp * full,
+                    lineHeight = 10.sp + 4.sp * full,
+                    maxLines = if (full > 0.5f) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp)
                 )
             }
         } else {
