@@ -552,7 +552,7 @@ fun RowScope.DayCell(
         ) {
             Text(
                 day.toFa(),
-                fontSize = 13.sp + 4.sp * full,
+                fontSize = (13f + 4f * full).sp,
                 fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -566,8 +566,8 @@ fun RowScope.DayCell(
             dayEvents.take(if (full > 0.5f) 3 else 2).forEach { (e, _) ->
                 Text(
                     e.title,
-                    fontSize = 9.sp + 4.sp * full,
-                    lineHeight = 12.sp + 5.sp * full,
+                    fontSize = (9f + 4f * full).sp,
+                    lineHeight = (12f + 5f * full).sp,
                     maxLines = if (full > 0.5f) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -584,8 +584,8 @@ fun RowScope.DayCell(
             if (holiday != null) {
                 Text(
                     holiday,
-                    fontSize = 8.sp + 3.sp * full,
-                    lineHeight = 10.sp + 4.sp * full,
+                    fontSize = (8f + 3f * full).sp,
+                    lineHeight = (10f + 4f * full).sp,
                     maxLines = if (full > 0.5f) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
