@@ -1,6 +1,13 @@
 package ir.niooshablue.calendarapk.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -233,25 +240,39 @@ fun TasksScreen(vm: AppViewModel, pad: PaddingValues) {
             Spacer(Modifier.width(6.dp))
             Text("کار جدید")
         }
-    }
 
-    editorState?.let { st ->
-        TaskEditorDialog(
-            initial = st.task,
-            isNew = st.isNew,
-            onSave = {
-                vm.saveTask(it)
-                editorState = null
-            },
-            onDelete = if (st.task.id != 0L) {
-                {
-                    deleteCandidate = st.task
-                    editorState = null
-                }
-            } else null,
-            onDuplicateTo = { copy -> editorState = TaskEditorState(copy, true) },
-            onDismiss = { editorState = null }
-        )
+        val shownEditor = remember { mutableStateOf<TaskEditorState?>(null) }
+        if (editorState != null) shownEditor.value = editorState
+        AnimatedVisibility(
+            visible = editorState != null,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            ) + fadeIn(),
+            exit = slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+            ) + fadeOut()
+        ) {
+            shownEditor.value?.let { st ->
+                TaskEditorDialog(
+                    initial = st.task,
+                    isNew = st.isNew,
+                    onSave = {
+                        vm.saveTask(it)
+                        editorState = null
+                    },
+                    onDelete = if (st.task.id != 0L) {
+                        {
+                            deleteCandidate = st.task
+                            editorState = null
+                        }
+                    } else null,
+                    onDuplicateTo = { copy -> editorState = TaskEditorState(copy, true) },
+                    onDismiss = { editorState = null }
+                )
+            }
+        }
     }
 
     deleteCandidate?.let { t ->

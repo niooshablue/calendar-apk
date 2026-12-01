@@ -45,8 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import ir.niooshablue.calendarapk.data.EventEntity
 import ir.niooshablue.calendarapk.data.EventType
 import ir.niooshablue.calendarapk.data.ReminderType
@@ -122,10 +120,7 @@ fun EventEditorDialog(
         repeatEndJd = repeatEnd?.jd ?: 0
     )
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    Box {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

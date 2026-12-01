@@ -1,18 +1,24 @@
 package ir.niooshablue.calendarapk.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,22 +49,32 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,7 +87,9 @@ import ir.niooshablue.calendarapk.jalali.Holidays
 import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 val eventColorPalette = intArrayOf(
     0xFFEF4444.toInt(), 0xFFEC4899.toInt(), 0xFF8B5CF6.toInt(), 0xFF6366F1.toInt(),
@@ -105,8 +123,24 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
     var deleteTarget by remember { mutableStateOf<Pair<EventEntity, JDate?>?>(null) }
     var scrollRequest by remember { mutableStateOf<Pair<JDate, Int>?>(null) }
     val scope = rememberCoroutineScope()
-    val fraction = remember { Animatable(1f) }
+    var view by remember { mutableFloatStateOf(1f) }
+    var animJob by remember { mutableStateOf<Job?>(null) }
     val density = LocalDensity.current
+    val focusRequester = remember { FocusRequester() }
+
+    fun animateView(target: Float) {
+        animJob?.cancel()
+        animJob = scope.launch {
+            animate(
+                view,
+                target.coerceIn(0f, 2f),
+                spring(
+                    dampingRatio = if (target < 0.5f) Spring.DampingRatioNoBouncy else Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) { v, _ -> view = v.coerceIn(0f, 2f) }
+        }
+    }
 
     fun weekIndexFor(m: JDate): Int {
         if (selected.jy != m.jy || selected.jm != m.jm) return 0
@@ -130,18 +164,48 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
             val first = Jalali.weekdayIndex(jy, jm, 1)
             (first + len + 6) / 7
         }
-        val dragRange = with(density) { (rowH * 1.6f).toPx() }
-        val gridH = rowH * (1f + (weeksCount - 1) * fraction.value)
+        val dragRange = with(density) { (rowH * 1.3f).toPx() }
+        val weekF = view.coerceIn(0f, 1f)
+        val fullF = (view - 1f).coerceIn(0f, 1f)
+        val monthGridH = rowH * (1f + (weeksCount - 1) * weekF)
+        val gridH = monthGridH + (maxHeight - headerH - weekdayH - monthGridH) * fullF
+        val corner = 26.dp * (1f - fullF)
+        val calShape = RoundedCornerShape(bottomStart = corner, bottomEnd = corner)
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(headerH + weekdayH + gridH)
-                    .background(
-                        MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                    .shadow(8.dp * (1f - fullF) + 2.dp, calShape)
+                    .background(MaterialTheme.colorScheme.surface, calShape)
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta ->
+                            animJob?.cancel()
+                            view = (view + delta / dragRange).coerceIn(0f, 2f)
+                        },
+                        onDragStopped = { velocity ->
+                            val target = when {
+                                velocity > 900f -> if (view < 0.5f) 1f else 2f
+                                velocity < -900f -> if (view > 1.5f) 1f else 0f
+                                else -> view.roundToInt().toFloat().coerceIn(0f, 2f)
+                            }
+                            animateView(target)
+                        }
                     )
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyUp) {
+                            when (e.key) {
+                                Key.DirectionLeft -> { changeMonth(1); true }
+                                Key.DirectionRight -> { changeMonth(-1); true }
+                                else -> false
+                            }
+                        } else false
+                    }
             ) {
                 Row(
                     modifier = Modifier
@@ -151,7 +215,7 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { changeMonth(1) }) {
-                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "ماه قبل")
+                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "ماه بعد")
                     }
                     Column(
                         modifier = Modifier
@@ -172,7 +236,7 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                         )
                     }
                     IconButton(onClick = { changeMonth(-1) }) {
-                        Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "ماه بعد")
+                        Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "ماه قبل")
                     }
                     IconButton(onClick = {
                         selected = today
@@ -180,20 +244,9 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                     }) {
                         Icon(Icons.Filled.Today, contentDescription = "امروز")
                     }
-                    IconButton(onClick = {
-                        scope.launch {
-                            val target = if (fraction.value > 0.5f) 0f else 1f
-                            fraction.animateTo(
-                                target,
-                                spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            )
-                        }
-                    }) {
+                    IconButton(onClick = { animateView(if (view > 1.5f) 1f else 2f) }) {
                         Icon(
-                            if (fraction.value > 0.5f) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            if (view > 1.5f) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
                             contentDescription = "تغییر نمای تقویم"
                         )
                     }
@@ -225,28 +278,6 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                         .height(gridH)
                         .clipToBounds()
                         .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onVerticalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    val target =
-                                        (fraction.value + dragAmount / dragRange).coerceIn(0f, 1f)
-                                    scope.launch { fraction.snapTo(target) }
-                                },
-                                onDragEnd = {
-                                    scope.launch {
-                                        val target = if (fraction.value > 0.5f) 1f else 0f
-                                        fraction.animateTo(
-                                            target,
-                                            spring(
-                                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                                stiffness = Spring.StiffnessMediumLow
-                                            )
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                        .pointerInput(Unit) {
                             var acc = 0f
                             detectHorizontalDragGestures(
                                 onHorizontalDrag = { change, dragAmount ->
@@ -254,9 +285,9 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                                     acc += dragAmount
                                 },
                                 onDragEnd = {
-                                    val threshold = size.width / 3f
-                                    if (acc < -threshold) changeMonth(1)
-                                    else if (acc > threshold) changeMonth(-1)
+                                    val threshold = size.width / 4f
+                                    if (acc > threshold) changeMonth(1)
+                                    else if (acc < -threshold) changeMonth(-1)
                                     acc = 0f
                                 }
                             )
@@ -283,7 +314,7 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                             selected = selected,
                             today = today,
                             holidaysEnabled = holidaysEnabled,
-                            expanded = fraction.value,
+                            expanded = weekF,
                             weekIndex = weekIndexFor(m),
                             rowH = rowH,
                             onSelect = { d ->
@@ -298,7 +329,8 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
             EventsPanel(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .alpha(1f - fullF),
                 events = events,
                 scrollRequest = scrollRequest,
                 holidaysEnabled = holidaysEnabled,
@@ -326,6 +358,40 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
             Spacer(Modifier.width(6.dp))
             Text("رویداد جدید")
         }
+
+        val shownEditor = remember { mutableStateOf<EditorState?>(null) }
+        if (editorState != null) shownEditor.value = editorState
+        AnimatedVisibility(
+            visible = editorState != null,
+            enter = slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            ) + fadeIn(),
+            exit = slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+            ) + fadeOut()
+        ) {
+            shownEditor.value?.let { st ->
+                EventEditorDialog(
+                    initial = st.event,
+                    isNew = st.isNew,
+                    occurrence = st.occurrence,
+                    onSave = {
+                        vm.saveEvent(it)
+                        editorState = null
+                    },
+                    onDelete = if (st.event.id != 0L) {
+                        {
+                            deleteTarget = st.event to st.occurrence
+                            editorState = null
+                        }
+                    } else null,
+                    onDuplicateTo = { copy -> editorState = EditorState(copy, true, null) },
+                    onDismiss = { editorState = null }
+                )
+            }
+        }
     }
 
     if (showMonthPicker) {
@@ -337,26 +403,6 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                 month = d
                 selected = JDate(d.jy, d.jm, minOf(selected.jd, Jalali.monthLength(d.jy, d.jm)))
             }
-        )
-    }
-
-    editorState?.let { st ->
-        EventEditorDialog(
-            initial = st.event,
-            isNew = st.isNew,
-            occurrence = st.occurrence,
-            onSave = {
-                vm.saveEvent(it)
-                editorState = null
-            },
-            onDelete = if (st.event.id != 0L) {
-                {
-                    deleteTarget = st.event to st.occurrence
-                    editorState = null
-                }
-            } else null,
-            onDuplicateTo = { copy -> editorState = EditorState(copy, true, null) },
-            onDismiss = { editorState = null }
         )
     }
 
@@ -503,16 +549,19 @@ fun RowScope.DayCell(
             dayEvents.take(2).forEach { (e, _) ->
                 Text(
                     e.title,
-                    fontSize = 8.sp,
-                    lineHeight = 10.sp,
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    color = Color(e.color),
-                    textDecoration = TextDecoration.Underline,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .padding(horizontal = 2.dp)
+                        .padding(horizontal = 1.dp, vertical = 1.dp)
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(e.color))
+                        .padding(horizontal = 2.dp, vertical = 1.dp)
                 )
             }
         } else {
