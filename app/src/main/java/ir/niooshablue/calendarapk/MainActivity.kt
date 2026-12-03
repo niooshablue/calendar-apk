@@ -54,11 +54,13 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 var themeIndex by rememberSaveable { mutableIntStateOf(ThemeStore.get(context)) }
                 var holidaysEnabled by rememberSaveable { mutableStateOf(HolidayStore.get(context)) }
+                var lunarOffset by rememberSaveable { mutableIntStateOf(HolidayStore.getLunarOffset(context)) }
                 CalendarTheme(themeIndex) {
                     NotificationPermissionRequester()
                     AppRoot(
                         themeIndex = themeIndex,
                         holidaysEnabled = holidaysEnabled,
+                        lunarOffset = lunarOffset,
                         onThemeChange = {
                             themeIndex = it
                             ThemeStore.set(context, it)
@@ -66,6 +68,10 @@ class MainActivity : ComponentActivity() {
                         onHolidaysChange = {
                             holidaysEnabled = it
                             HolidayStore.set(context, it)
+                        },
+                        onLunarOffsetChange = {
+                            lunarOffset = it
+                            HolidayStore.setLunarOffset(context, it)
                         }
                     )
                 }
@@ -95,8 +101,10 @@ private fun AppRoot(
     vm: AppViewModel = viewModel(),
     themeIndex: Int,
     holidaysEnabled: Boolean,
+    lunarOffset: Int,
     onThemeChange: (Int) -> Unit,
-    onHolidaysChange: (Boolean) -> Unit
+    onHolidaysChange: (Boolean) -> Unit,
+    onLunarOffsetChange: (Int) -> Unit
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
@@ -126,7 +134,7 @@ private fun AppRoot(
     ) { pad ->
         Crossfade(targetState = tab, label = "tabs") { t ->
             when (t) {
-                0 -> CalendarScreen(vm, pad, holidaysEnabled)
+                0 -> CalendarScreen(vm, pad, holidaysEnabled, lunarOffset)
                 1 -> TasksScreen(vm, pad)
                 else -> SettingsScreen(
                     vm = vm,
@@ -134,7 +142,9 @@ private fun AppRoot(
                     themeIndex = themeIndex,
                     onThemeChange = onThemeChange,
                     holidaysEnabled = holidaysEnabled,
-                    onHolidaysChange = onHolidaysChange
+                    onHolidaysChange = onHolidaysChange,
+                    lunarOffset = lunarOffset,
+                    onLunarOffsetChange = onLunarOffsetChange
                 )
             }
         }

@@ -34,15 +34,28 @@ object Holidays {
         1218 to "عید سعید غدیر"
     )
 
-    fun of(jy: Int, jm: Int, jd: Int): String? {
+    /**
+     * lunarOffset: تصحیح تعطیلات قمری (روز) — چون تقویم قمری ممکن است
+     * یک یا دو روز با تقویم رسمی اختلاف داشته باشد، کاربر می‌تواند
+     * تعطیلات قمری را ۱ یا ۲ روز عقب/جلو کند.
+     */
+    fun of(jy: Int, jm: Int, jd: Int, lunarOffset: Int = 0): String? {
         solar[jm]?.get(jd)?.let { return it }
-        return try {
+        try {
             val g = Jalali.toGregorian(jy, jm, jd)
-            val h = HijrahChronology.INSTANCE.date(LocalDate.of(g[0], g[1], g[2]))
+            var h = HijrahChronology.INSTANCE.date(LocalDate.of(g[0], g[1], g[2]))
+            if (lunarOffset != 0) {
+                h = HijrahChronology.INSTANCE.dateEpochDay(
+                    h.getLong(ChronoField.EPOCH_DAY) + lunarOffset.toLong()
+                )
+            }
             val key = h.get(ChronoField.MONTH_OF_YEAR) * 100 + h.get(ChronoField.DAY_OF_MONTH)
-            lunar[key]
+            lunar[key]?.let { return it }
         } catch (e: Exception) {
-            null
+            // تقویم قمری در دسترس نیست — فقط جمعه بررسی می‌شود
         }
+        // روز جمعه همیشه تعطیل است
+        if (Jalali.weekdayIndex(jy, jm, jd) == 6) return "جمعه"
+        return null
     }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.niooshablue.calendarapk.data.EventEntity
 import ir.niooshablue.calendarapk.data.EventType
+import ir.niooshablue.calendarapk.data.RepeatType
 import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.jalali.Holidays
 import ir.niooshablue.calendarapk.jalali.JDate
@@ -93,13 +94,23 @@ private fun buildRows(
     events: List<EventEntity>,
     query: String,
     holidaysEnabled: Boolean,
+    lunarOffset: Int,
     today: JDate
 ): List<RowItem> {
     val filtered = events.filter { matchesQuery(it, query) }
     val from = today
     val to = Recurrence.addDays(today, 1095)
+    val todayKey = Recurrence.sortKey(today)
     val occs = filtered
-        .flatMap { e -> Recurrence.occurrences(e, from, to).map { e to it } }
+        .flatMap { e ->
+            val start = JDate(e.jy, e.jm, e.jd)
+            if (e.repeatType == RepeatType.NONE && Recurrence.sortKey(start) < todayKey) {
+                // رویدادهای بدون تکرار با تاریخ گذشته هم باید در لیست دیده شوند
+                if (Recurrence.isExcluded(e, start)) emptyList() else listOf(e to start)
+            } else {
+                Recurrence.occurrences(e, from, to).map { e to it }
+            }
+        }
         .sortedWith(
             compareBy(
                 { Recurrence.sortKey(it.second) },
@@ -126,7 +137,7 @@ private fun buildRows(
         }
         val dayKey = "${d.jy}-${d.jm}-${d.jd}"
         if (dayKey != lastDay) {
-            val holiday = if (holidaysEnabled) Holidays.of(d.jy, d.jm, d.jd) else null
+            val holiday = if (holidaysEnabled) Holidays.of(d.jy, d.jm, d.jd, lunarOffset) else null
             rows += RowItem.Day(
                 "d$dayKey",
                 Recurrence.sortKey(d),
@@ -148,14 +159,15 @@ fun EventsPanel(
     events: List<EventEntity>,
     scrollRequest: Pair<JDate, Int>?,
     holidaysEnabled: Boolean,
+    lunarOffset: Int,
     onEdit: (EventEntity, JDate) -> Unit,
     onCopy: (EventEntity) -> Unit,
     onDelete: (EventEntity, JDate) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val today = remember { Jalali.today() }
-    val rows = remember(events, query, holidaysEnabled, today) {
-        buildRows(events, query, holidaysEnabled, today)
+    val rows = remember(events, query, holidaysEnabled, lunarOffset, today) {
+        buildRows(events, query, holidaysEnabled, lunarOffset, today)
     }
     val listState = rememberLazyListState()
 

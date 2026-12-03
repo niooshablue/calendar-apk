@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -117,7 +118,12 @@ private data class EditorState(
 )
 
 @Composable
-fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.PaddingValues, holidaysEnabled: Boolean) {
+fun CalendarScreen(
+    vm: AppViewModel,
+    pad: androidx.compose.foundation.layout.PaddingValues,
+    holidaysEnabled: Boolean,
+    lunarOffset: Int = 0
+) {
     val events by vm.events.collectAsState()
     val today = remember { Jalali.today() }
     var selected by remember { mutableStateOf(today) }
@@ -141,8 +147,8 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
             anim.animateTo(
                 t,
                 spring(
-                    dampingRatio = if (t < 0.5f) Spring.DampingRatioNoBouncy else Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
                 )
             )
             sync.cancel()
@@ -172,7 +178,7 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
             val first = Jalali.weekdayIndex(jy, jm, 1)
             (first + len + 6) / 7
         }
-        val dragRange = with(density) { (rowH * 1.3f).toPx() }
+        val dragRange = with(density) { (rowH * 0.85f).toPx() }
         val weekF = view.coerceIn(0f, 1f)
         val fullF = (view - 1f).coerceIn(0f, 1f)
         val maxGridH = maxHeight - headerH - weekdayH
@@ -198,8 +204,8 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                         },
                         onDragStopped = { velocity ->
                             val target = when {
-                                velocity > 900f -> if (view < 0.5f) 1f else 2f
-                                velocity < -900f -> if (view > 1.5f) 1f else 0f
+                                velocity > 550f -> if (view < 0.5f) 1f else 2f
+                                velocity < -550f -> if (view > 1.5f) 1f else 0f
                                 else -> view.roundToInt().toFloat().coerceIn(0f, 2f)
                             }
                             animateView(target)
@@ -309,9 +315,9 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                         transitionSpec = {
                             val forward =
                                 Recurrence.sortKey(targetState) > Recurrence.sortKey(initialState)
-                            val move = tween<IntOffset>(280, easing = FastOutSlowInEasing)
-                            val fadeInSpec = tween<Float>(220, easing = FastOutSlowInEasing)
-                            val fadeOutSpec = tween<Float>(160, easing = FastOutSlowInEasing)
+                            val move = tween<IntOffset>(230, easing = FastOutSlowInEasing)
+                            val fadeInSpec = tween<Float>(190, easing = FastOutSlowInEasing)
+                            val fadeOutSpec = tween<Float>(130, easing = FastOutSlowInEasing)
                             if (forward) {
                                 (slideInHorizontally(move) { it } + fadeIn(fadeInSpec)) togetherWith
                                     (slideOutHorizontally(move) { -it } + fadeOut(fadeOutSpec))
@@ -327,6 +333,7 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                             selected = selected,
                             today = today,
                             holidaysEnabled = holidaysEnabled,
+                            lunarOffset = lunarOffset,
                             expanded = weekF,
                             full = fullF,
                             weekIndex = weekIndexFor(m),
@@ -348,6 +355,7 @@ fun CalendarScreen(vm: AppViewModel, pad: androidx.compose.foundation.layout.Pad
                 events = events,
                 scrollRequest = scrollRequest,
                 holidaysEnabled = holidaysEnabled,
+                lunarOffset = lunarOffset,
                 onEdit = { e, d -> editorState = EditorState(e, false, d) },
                 onCopy = { e ->
                     editorState = EditorState(
@@ -446,6 +454,7 @@ fun MonthGrid(
     selected: JDate,
     today: JDate,
     holidaysEnabled: Boolean,
+    lunarOffset: Int,
     expanded: Float,
     full: Float,
     weekIndex: Int,
@@ -463,10 +472,10 @@ fun MonthGrid(
         events.flatMap { e -> Recurrence.occurrences(e, ms, me).map { e to it } }
             .groupBy { it.second.jd }
     }
-    val holidayMap = remember(month, holidaysEnabled) {
+    val holidayMap = remember(month, holidaysEnabled, lunarOffset) {
         if (!holidaysEnabled) emptyMap()
         else (1..len).mapNotNull { d ->
-            Holidays.of(month.jy, month.jm, d)?.let { d to it }
+            Holidays.of(month.jy, month.jm, d, lunarOffset)?.let { d to it }
         }.toMap()
     }
 
@@ -547,6 +556,13 @@ fun RowScope.DayCell(
                         isToday -> MaterialTheme.colorScheme.primaryContainer
                         else -> Color.Transparent
                     }
+                )
+                .then(
+                    if (isToday && !isSelected) Modifier.border(
+                        width = 1.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape
+                    ) else Modifier
                 ),
             contentAlignment = Alignment.Center
         ) {

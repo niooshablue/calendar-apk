@@ -11,6 +11,7 @@ import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.jalali.Holidays
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.ui.formatTime
+import ir.niooshablue.calendarapk.ui.theme.HolidayStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,7 +34,9 @@ class TodayWidgetProvider : AppWidgetProvider() {
                             Recurrence.occurrences(e, today, today).firstOrNull()?.let { e }
                         }
                         .sortedBy { it.hour * 60 + it.minute }
-                    val holiday = Holidays.of(today.jy, today.jm, today.jd)
+                    val holiday = if (HolidayStore.get(app)) {
+                        Holidays.of(today.jy, today.jm, today.jd, HolidayStore.getLunarOffset(app))
+                    } else null
                     val dateText = buildString {
                         append(Jalali.longFormat(today))
                         if (holiday != null) append("\n").append(holiday)

@@ -72,11 +72,12 @@ object Recurrence {
         val startKey = sortKey(start)
         val fromKey = sortKey(from)
         if (sortKey(cur) < fromKey) {
-            val diff = (fromKey - startKey).toInt()
+            // پرش سریع بر اساس اختلاف روزهای واقعی (نه اختلاف sortKey که عددی ترکیبی است)
+            val diffDays = (epoch(from) - epoch(start)).toInt()
             cur = when (e.repeatType) {
-                RepeatType.DAILY -> addDays(start, diff)
-                RepeatType.WEEKLY -> addDays(start, (diff / 7) * 7)
-                else -> addMonths(start, (diff / 30.4375).toInt())
+                RepeatType.DAILY -> addDays(start, diffDays)
+                RepeatType.WEEKLY -> addDays(start, (diffDays / 7) * 7)
+                else -> addMonths(start, (diffDays / 30.4375).toInt())
             }
             while (sortKey(cur) > fromKey && sortKey(cur) > startKey) cur = prev(cur, e.repeatType)
         }

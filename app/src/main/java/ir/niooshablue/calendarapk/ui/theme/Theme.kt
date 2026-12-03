@@ -105,6 +105,7 @@ object ThemeStore {
 object HolidayStore {
     private const val FILE = "settings"
     private const val KEY = "holidays"
+    private const val LUNAR_KEY = "lunarOffset"
 
     fun get(context: Context): Boolean = context
         .getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -114,6 +115,19 @@ object HolidayStore {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY, value)
+            .apply()
+    }
+
+    /** تصحیح تعطیلات قمری: ۱- تا ۲+ روز */
+    fun getLunarOffset(context: Context): Int = context
+        .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        .getInt(LUNAR_KEY, 0)
+        .coerceIn(-2, 2)
+
+    fun setLunarOffset(context: Context, value: Int) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(LUNAR_KEY, value.coerceIn(-2, 2))
             .apply()
     }
 }

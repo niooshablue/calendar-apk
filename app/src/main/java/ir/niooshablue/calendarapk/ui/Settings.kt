@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.niooshablue.calendarapk.AppViewModel
+import ir.niooshablue.calendarapk.jalali.toFa
 import ir.niooshablue.calendarapk.ui.theme.themes
 import ir.niooshablue.calendarapk.util.ExcelHelper
 
@@ -59,7 +60,9 @@ fun SettingsScreen(
     themeIndex: Int,
     onThemeChange: (Int) -> Unit,
     holidaysEnabled: Boolean,
-    onHolidaysChange: (Boolean) -> Unit
+    onHolidaysChange: (Boolean) -> Unit,
+    lunarOffset: Int,
+    onLunarOffsetChange: (Int) -> Unit
 ) {
     val message by vm.message.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -158,25 +161,63 @@ fun SettingsScreen(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "تعطیلات رسمی",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "نمایش تعطیلات رسمی ایران در تقویم",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "تعطیلات رسمی",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "نمایش تعطیلات رسمی ایران در تقویم",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = holidaysEnabled, onCheckedChange = onHolidaysChange)
                     }
-                    Switch(checked = holidaysEnabled, onCheckedChange = onHolidaysChange)
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        "تصحیح تعطیلات قمری",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "اگر تعطیلات مذهبی یک روز عقب یا جلو است، اینجا تنظیم کنید",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(-2, -1, 0, 1, 2).forEach { v ->
+                            val selected = v == lunarOffset
+                            val label = when {
+                                v < 0 -> "−" + (-v).toFa()
+                                v > 0 -> "+" + v.toFa()
+                                else -> "بدون تغییر"
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .clickable { onLunarOffsetChange(v) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
