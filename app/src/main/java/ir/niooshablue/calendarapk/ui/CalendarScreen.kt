@@ -16,12 +16,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,7 +73,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,7 +131,6 @@ fun CalendarScreen(
     val scope = rememberCoroutineScope()
     var view by remember { mutableFloatStateOf(1f) }
     var animJob by remember { mutableStateOf<Job?>(null) }
-    val density = LocalDensity.current
     val focusRequester = remember { FocusRequester() }
 
     fun animateView(target: Float) {
@@ -154,6 +149,11 @@ fun CalendarScreen(
             sync.cancel()
             view = t
         }
+    }
+
+    fun toggleView() {
+        // چرخه نما: هفتگی → ماهانه → تمام‌صفحه → هفتگی
+        animateView(((view.roundToInt() + 1) % 3).toFloat())
     }
 
     fun weekIndexFor(m: JDate): Int {
@@ -178,7 +178,6 @@ fun CalendarScreen(
             val first = Jalali.weekdayIndex(jy, jm, 1)
             (first + len + 6) / 7
         }
-        val dragRange = with(density) { (rowH * 0.85f).toPx() }
         val weekF = view.coerceIn(0f, 1f)
         val fullF = (view - 1f).coerceIn(0f, 1f)
         val maxGridH = maxHeight - headerH - weekdayH
@@ -196,21 +195,6 @@ fun CalendarScreen(
                     .height(headerH + weekdayH + gridH)
                     .shadow(8.dp * (1f - fullF) + 2.dp, calShape)
                     .background(MaterialTheme.colorScheme.surface, calShape)
-                    .draggable(
-                        orientation = Orientation.Vertical,
-                        state = rememberDraggableState { delta ->
-                            animJob?.cancel()
-                            view = (view + delta / dragRange).coerceIn(0f, 2f)
-                        },
-                        onDragStopped = { velocity ->
-                            val target = when {
-                                velocity > 550f -> if (view < 0.5f) 1f else 2f
-                                velocity < -550f -> if (view > 1.5f) 1f else 0f
-                                else -> view.roundToInt().toFloat().coerceIn(0f, 2f)
-                            }
-                            animateView(target)
-                        }
-                    )
                     .focusRequester(focusRequester)
                     .focusable()
                     .onKeyEvent { e ->
@@ -260,7 +244,7 @@ fun CalendarScreen(
                     }) {
                         Icon(Icons.Filled.Today, contentDescription = "امروز")
                     }
-                    IconButton(onClick = { animateView(if (view > 1.5f) 1f else 2f) }) {
+                    IconButton(onClick = { toggleView() }) {
                         Icon(
                             if (view > 1.5f) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
                             contentDescription = "تغییر نمای تقویم"
@@ -294,18 +278,23 @@ fun CalendarScreen(
                         .height(gridH)
                         .clipToBounds()
                         .pointerInput(Unit) {
+                            // لمس و نگه‌داشتن، سپس کشیدن به چپ/راست → تغییر ماه
                             var acc = 0f
-                            detectHorizontalDragGestures(
+                            detectDragGesturesAfterLongPress(
                                 onHorizontalDrag = { change, dragAmount ->
                                     change.consume()
                                     acc += dragAmount
-                                },
-                                onDragEnd = {
                                     val threshold = size.width / 4f
-                                    if (acc > threshold) changeMonth(1)
-                                    else if (acc < -threshold) changeMonth(-1)
-                                    acc = 0f
-                                }
+                                    if (acc > threshold) {
+                                        changeMonth(1)
+                                        acc = 0f
+                                    } else if (acc < -threshold) {
+                                        changeMonth(-1)
+                                        acc = 0f
+                                    }
+                                },
+                                onDragEnd = { acc = 0f },
+                                onDragCancel = { acc = 0f }
                             )
                         }
                 ) {
@@ -319,11 +308,12 @@ fun CalendarScreen(
                             val fadeInSpec = tween<Float>(190, easing = FastOutSlowInEasing)
                             val fadeOutSpec = tween<Float>(130, easing = FastOutSlowInEasing)
                             if (forward) {
-                                (slideInHorizontally(move) { it } + fadeIn(fadeInSpec)) togetherWith
-                                    (slideOutHorizontally(move) { -it } + fadeOut(fadeOutSpec))
-                            } else {
+                                // ماه بعد از سمت چپ وارد می‌شود (هم‌جهت با حرکت انگشت)
                                 (slideInHorizontally(move) { -it } + fadeIn(fadeInSpec)) togetherWith
                                     (slideOutHorizontally(move) { it } + fadeOut(fadeOutSpec))
+                            } else {
+                                (slideInHorizontally(move) { it } + fadeIn(fadeInSpec)) togetherWith
+                                    (slideOutHorizontally(move) { -it } + fadeOut(fadeOutSpec))
                             }
                         }
                     ) { m ->

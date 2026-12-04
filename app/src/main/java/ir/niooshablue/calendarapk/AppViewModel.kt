@@ -13,6 +13,7 @@ import ir.niooshablue.calendarapk.jalali.toFa
 import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.scheduling.ReminderScheduler
 import ir.niooshablue.calendarapk.util.ExcelHelper
+import ir.niooshablue.calendarapk.widget.HomeWidgetProvider
 import ir.niooshablue.calendarapk.widget.TodayWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,12 +45,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val saved = if (e.id == 0L) e.copy(id = id) else e
         ReminderScheduler.schedule(getApplication(), saved)
         TodayWidgetProvider.refresh(getApplication())
+        HomeWidgetProvider.refresh(getApplication())
     }
 
     fun deleteEvent(e: EventEntity) = viewModelScope.launch {
         eventDao.delete(e)
         ReminderScheduler.cancel(getApplication(), e)
         TodayWidgetProvider.refresh(getApplication())
+        HomeWidgetProvider.refresh(getApplication())
     }
 
     fun deleteSingleOccurrence(e: EventEntity, date: JDate) = viewModelScope.launch {
@@ -64,15 +67,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ReminderScheduler.schedule(getApplication(), updated)
         }
         TodayWidgetProvider.refresh(getApplication())
+        HomeWidgetProvider.refresh(getApplication())
     }
 
     fun saveTask(t: TaskEntity) = viewModelScope.launch {
         val toSave = if (t.id == 0L) t.copy(sortOrder = (taskDao.maxOrder() ?: 0L) + 1) else t
         taskDao.upsert(toSave)
+        HomeWidgetProvider.refresh(getApplication())
     }
 
     fun deleteTask(t: TaskEntity) = viewModelScope.launch {
         taskDao.delete(t)
+        HomeWidgetProvider.refresh(getApplication())
     }
 
     fun swapTasks(idA: Long, idB: Long) = viewModelScope.launch {
@@ -110,6 +116,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ReminderScheduler.rescheduleAll(getApplication(), all)
             }
             TodayWidgetProvider.refresh(getApplication())
+        HomeWidgetProvider.refresh(getApplication())
             message.value = if (count > 0) "${count.toFa()} رویداد وارد شد" else "رویداد معتبری در فایل پیدا نشد"
         } catch (e: Exception) {
             message.value = "خطا در ورود فایل: ${e.message}"

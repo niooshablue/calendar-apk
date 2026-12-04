@@ -1,13 +1,17 @@
 package ir.niooshablue.calendarapk.ui
 
+import androidx.compose.foundation.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -314,6 +319,7 @@ private fun DayHeader(item: RowItem.Day) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LazyItemScope.EventRow(
     item: RowItem.Event,
@@ -325,55 +331,70 @@ private fun LazyItemScope.EventRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
+            .padding(vertical = 4.dp)
             .animateItem(),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .height(IntrinsicSize.Min)
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
             Box(
                 modifier = Modifier
                     .width(5.dp)
-                    .height(46.dp)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(3.dp))
                     .background(Color(e.color))
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .clickable { onEdit(e, item.d) }
             ) {
-                Text(
-                    e.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(3.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         formatTime(e.hour, e.minute),
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
-                    if (e.location.isNotBlank()) {
+                    when (e.eventType) {
+                        EventType.COURT -> TypeBadge("جلسه دادگاه")
+                        EventType.APPEAL -> TypeBadge("تجدیدنظرخواهی")
+                        else -> {}
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    e.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (e.location.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Filled.LocationOn,
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(Modifier.width(3.dp))
                         Text(
                             e.location,
                             fontSize = 11.sp,
@@ -382,38 +403,111 @@ private fun LazyItemScope.EventRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    when (e.eventType) {
-                        EventType.COURT -> Text(
-                            "دادگاه",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        EventType.APPEAL -> Text(
-                            "تجدیدنظر",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.Bold
-                        )
+                }
+                if (e.description.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        e.description,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val fields = buildList {
+                    if (e.courtBranch.isNotBlank()) add("شعبه: " + e.courtBranch)
+                    if (e.caseNumber.isNotBlank()) add("پرونده: " + e.caseNumber)
+                    if (e.client.isNotBlank()) add("موکل: " + e.client)
+                    if (e.caseSubject.isNotBlank()) add("موضوع: " + e.caseSubject)
+                    if (e.rulingDate.isNotBlank()) add("ابلاغ رای: " + e.rulingDate)
+                }
+                if (fields.isNotEmpty()) {
+                    Spacer(Modifier.height(5.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        fields.forEach { f -> FieldChip(f) }
                     }
                 }
+                when (e.repeatType) {
+                    RepeatType.DAILY, RepeatType.WEEKLY, RepeatType.MONTHLY -> {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.Repeat,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = MaterialTheme.colorScheme.tertiary
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                repeatLabel(e),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    else -> {}
+                }
             }
-            IconButton(onClick = { onCopy(e) }, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    Icons.Filled.ContentCopy,
-                    contentDescription = "تکثیر",
-                    modifier = Modifier.size(17.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = { onDelete(e, item.d) }, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = "حذف",
-                    modifier = Modifier.size(17.dp),
-                    tint = MaterialTheme.colorScheme.error
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = { onCopy(e) }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Filled.ContentCopy,
+                        contentDescription = "تکثیر",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = { onDelete(e, item.d) }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "حذف",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }
+}
+
+private fun repeatLabel(e: EventEntity): String {
+    val kind = when (e.repeatType) {
+        RepeatType.DAILY -> "تکرار روزانه"
+        RepeatType.WEEKLY -> "تکرار هفتگی"
+        RepeatType.MONTHLY -> "تکرار ماهانه"
+        else -> ""
+    }
+    val end = Recurrence.endDate(e)?.let { " تا " + Jalali.format(it) } ?: ""
+    return kind + end
+}
+
+@Composable
+private fun TypeBadge(text: String) {
+    Text(
+        text,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    )
+}
+
+@Composable
+private fun FieldChip(text: String) {
+    Text(
+        text,
+        fontSize = 10.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+            .padding(horizontal = 7.dp, vertical = 3.dp)
+    )
 }
