@@ -281,21 +281,20 @@ fun CalendarScreen(
                             // لمس و نگه‌داشتن، سپس کشیدن به چپ/راست → تغییر ماه
                             var acc = 0f
                             detectDragGesturesAfterLongPress(
-                                onHorizontalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    acc += dragAmount
-                                    val threshold = size.width / 4f
-                                    if (acc > threshold) {
-                                        changeMonth(1)
-                                        acc = 0f
-                                    } else if (acc < -threshold) {
-                                        changeMonth(-1)
-                                        acc = 0f
-                                    }
-                                },
                                 onDragEnd = { acc = 0f },
                                 onDragCancel = { acc = 0f }
-                            )
+                            ) { change, dragAmount ->
+                                change.consume()
+                                acc += dragAmount
+                                val threshold = size.width / 4f
+                                if (acc > threshold) {
+                                    changeMonth(1)
+                                    acc = 0f
+                                } else if (acc < -threshold) {
+                                    changeMonth(-1)
+                                    acc = 0f
+                                }
+                            }
                         }
                 ) {
                     AnimatedContent(
