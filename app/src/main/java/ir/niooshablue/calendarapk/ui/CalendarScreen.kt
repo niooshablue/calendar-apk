@@ -285,7 +285,7 @@ fun CalendarScreen(
                                 onDragCancel = { acc = 0f }
                             ) { change, dragAmount ->
                                 change.consume()
-                                acc += dragAmount
+                                acc += dragAmount.x
                                 val threshold = size.width / 4f
                                 if (acc > threshold) {
                                     changeMonth(1)
