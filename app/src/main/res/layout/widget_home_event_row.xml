@@ -8,9 +8,17 @@
     android:paddingBottom="2dp">
 
     <TextView
+        android:id="@+id/ev_dot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="&#9679;"
+        android:textSize="10sp" />
+
+    <TextView
         android:id="@+id/ev_time"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
         android:textColor="#C7D2FE"
         android:textSize="11sp"
         android:textStyle="bold" />
@@ -19,8 +27,8 @@
         android:id="@+id/ev_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:textColor="#E5E7EB"
+        android:layout_marginStart="6dp"
+        android:textColor="#F3F4F6"
         android:textSize="12sp"
         android:maxLines="1"
         android:ellipsize="end" />

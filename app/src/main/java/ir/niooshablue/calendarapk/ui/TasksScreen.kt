@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
@@ -72,8 +73,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import ir.niooshablue.calendarapk.AppViewModel
+import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.data.TaskEntity
 import ir.niooshablue.calendarapk.data.TaskStatus
+import ir.niooshablue.calendarapk.jalali.JDate
+import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
 
 private data class TaskEditorState(
@@ -368,6 +372,9 @@ private fun TaskCard(
                     if (t.client.isNotBlank()) {
                         InfoChip(Icons.Filled.Person, "موکل", t.client)
                     }
+                    if (t.dueJd != 0) {
+                        DueChip(t)
+                    }
                 }
             }
             if (t.description.isNotBlank()) {
@@ -451,6 +458,37 @@ private fun ActionText(
         Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun DueChip(t: TaskEntity) {
+    val d = JDate(t.dueJy, t.dueJm, t.dueJd)
+    val overdue = t.status == TaskStatus.ACTIVE &&
+        Recurrence.sortKey(d) < Recurrence.sortKey(Jalali.today())
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (overdue) MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Event,
+                contentDescription = null,
+                modifier = Modifier.size(13.dp),
+                tint = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                "موعد: " + Jalali.format(d),
+                fontSize = 11.sp,
+                fontWeight = if (overdue) FontWeight.Bold else FontWeight.Normal,
+                color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 

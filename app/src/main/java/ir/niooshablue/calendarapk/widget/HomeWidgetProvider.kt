@@ -10,6 +10,7 @@ import ir.niooshablue.calendarapk.data.AppDatabase
 import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.data.TaskStatus
 import ir.niooshablue.calendarapk.jalali.Holidays
+import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
 import ir.niooshablue.calendarapk.ui.formatTime
@@ -58,6 +59,7 @@ class HomeWidgetProvider : AppWidgetProvider() {
                         .take(5)
                     if (upcoming.isEmpty()) {
                         val row = RemoteViews(app.packageName, R.layout.widget_home_event_row)
+                        row.setTextViewText(R.id.ev_dot, "")
                         row.setTextViewText(R.id.ev_time, "")
                         row.setTextViewText(R.id.ev_title, app.getString(R.string.widget_no_events))
                         rv.addView(R.id.home_events, row)
@@ -67,6 +69,8 @@ class HomeWidgetProvider : AppWidgetProvider() {
                             val dayPrefix = if (d == today) "" else {
                                 " (${d.jd.toFa()} ${Jalali.monthNames[d.jm - 1]})"
                             }
+                            row.setTextViewText(R.id.ev_dot, "\u25CF")
+                            row.setTextColor(R.id.ev_dot, e.color)
                             row.setTextViewText(R.id.ev_time, formatTime(e.hour, e.minute) + dayPrefix)
                             row.setTextViewText(R.id.ev_title, e.title)
                             rv.addView(R.id.home_events, row)
@@ -88,7 +92,8 @@ class HomeWidgetProvider : AppWidgetProvider() {
                             val info = listOfNotNull(
                                 if (t.courtBranch.isNotBlank()) "شعبه " + t.courtBranch else null,
                                 if (t.caseNumber.isNotBlank()) "پرونده " + t.caseNumber else null,
-                                t.client.ifBlank { null }
+                                t.client.ifBlank { null },
+                                if (t.dueJd != 0) "موعد ${Jalali.format(JDate(t.dueJy, t.dueJm, t.dueJd))}" else null
                             ).joinToString(" — ")
                             row.setTextViewText(R.id.tk_bullet, "•")
                             row.setTextViewText(R.id.tk_title, title)

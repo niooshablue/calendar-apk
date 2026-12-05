@@ -75,5 +75,8 @@ data class TaskEntity(
     val description: String = "",
     val status: Int = TaskStatus.ACTIVE,
     val createdAt: Long = System.currentTimeMillis(),
-    val sortOrder: Long = 0
+    val sortOrder: Long = 0,
+    val dueJy: Int = 0,
+    val dueJm: Int = 0,
+    val dueJd: Int = 0
 )

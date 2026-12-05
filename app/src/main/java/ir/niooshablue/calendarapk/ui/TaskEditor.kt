@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -31,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.niooshablue.calendarapk.data.TaskEntity
+import ir.niooshablue.calendarapk.jalali.JDate
+import ir.niooshablue.calendarapk.jalali.Jalali
 
 @Composable
 fun TaskEditorDialog(
@@ -46,13 +49,20 @@ fun TaskEditorDialog(
     var client by remember { mutableStateOf(initial.client) }
     var subject by remember { mutableStateOf(initial.subject) }
     var description by remember { mutableStateOf(initial.description) }
+    var due by remember {
+        mutableStateOf(if (initial.dueJd == 0) null else JDate(initial.dueJy, initial.dueJm, initial.dueJd))
+    }
+    var showDuePicker by remember { mutableStateOf(false) }
 
     fun current(): TaskEntity = initial.copy(
         courtBranch = courtBranch.trim(),
         caseNumber = caseNumber.trim(),
         client = client.trim(),
         subject = subject.trim(),
-        description = description.trim()
+        description = description.trim(),
+        dueJy = due?.jy ?: 0,
+        dueJm = due?.jm ?: 0,
+        dueJd = due?.jd ?: 0
     )
 
     Box {
@@ -118,6 +128,27 @@ fun TaskEditorDialog(
                         label = { Text("توضیح") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = due?.let { Jalali.format(it) } ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("تاریخ انجام (شمسی — اختیاری)") },
+                        placeholder = { Text("انتخاب تاریخ…") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            Row {
+                                if (due != null) {
+                                    IconButton(onClick = { due = null }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "حذف تاریخ انجام")
+                                    }
+                                }
+                                IconButton(onClick = { showDuePicker = true }) {
+                                    Icon(Icons.Filled.CalendarMonth, contentDescription = "انتخاب تاریخ انجام")
+                                }
+                            }
+                        }
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(
@@ -150,5 +181,16 @@ fun TaskEditorDialog(
                 }
             }
         }
+    }
+
+    if (showDuePicker) {
+        JalaliPickerDialog(
+            initial = due ?: Jalali.today(),
+            onDismiss = { showDuePicker = false },
+            onPick = {
+                due = it
+                showDuePicker = false
+            }
+        )
     }
 }

@@ -18,7 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -153,7 +153,13 @@ fun CalendarScreen(
 
     fun toggleView() {
         // چرخه نما: هفتگی → ماهانه → تمام‌صفحه → هفتگی
-        animateView(((view.roundToInt() + 1) % 3).toFloat())
+        val next = (view.roundToInt() + 1) % 3
+        if (next == 0) {
+            // در نمای هفته، هفته جاری نمایش داده شود
+            selected = today
+            month = today.withDay(1)
+        }
+        animateView(next.toFloat())
     }
 
     fun weekIndexFor(m: JDate): Int {
@@ -214,8 +220,8 @@ fun CalendarScreen(
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { changeMonth(1) }) {
-                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "ماه بعد")
+                    IconButton(onClick = { changeMonth(-1) }) {
+                        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "ماه قبل")
                     }
                     Column(
                         modifier = Modifier
@@ -235,8 +241,8 @@ fun CalendarScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = { changeMonth(-1) }) {
-                        Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "ماه قبل")
+                    IconButton(onClick = { changeMonth(1) }) {
+                        Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "ماه بعد")
                     }
                     IconButton(onClick = {
                         selected = today
@@ -278,23 +284,24 @@ fun CalendarScreen(
                         .height(gridH)
                         .clipToBounds()
                         .pointerInput(Unit) {
-                            // لمس و نگه‌داشتن، سپس کشیدن به چپ/راست → تغییر ماه
+                            // کشیدن ساده به چپ/راست از هر قسمت → تغییر ماه
                             var acc = 0f
-                            detectDragGesturesAfterLongPress(
+                            detectHorizontalDragGestures(
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    acc += dragAmount
+                                    val threshold = size.width / 4f
+                                    if (acc > threshold) {
+                                        changeMonth(-1)
+                                        acc = 0f
+                                    } else if (acc < -threshold) {
+                                        changeMonth(1)
+                                        acc = 0f
+                                    }
+                                },
                                 onDragEnd = { acc = 0f },
                                 onDragCancel = { acc = 0f }
-                            ) { change, dragAmount ->
-                                change.consume()
-                                acc += dragAmount.x
-                                val threshold = size.width / 4f
-                                if (acc > threshold) {
-                                    changeMonth(1)
-                                    acc = 0f
-                                } else if (acc < -threshold) {
-                                    changeMonth(-1)
-                                    acc = 0f
-                                }
-                            }
+                            )
                         }
                 ) {
                     AnimatedContent(
@@ -307,12 +314,12 @@ fun CalendarScreen(
                             val fadeInSpec = tween<Float>(190, easing = FastOutSlowInEasing)
                             val fadeOutSpec = tween<Float>(130, easing = FastOutSlowInEasing)
                             if (forward) {
-                                // ماه بعد از سمت چپ وارد می‌شود (هم‌جهت با حرکت انگشت)
-                                (slideInHorizontally(move) { -it } + fadeIn(fadeInSpec)) togetherWith
-                                    (slideOutHorizontally(move) { it } + fadeOut(fadeOutSpec))
-                            } else {
+                                // ماه بعد از سمت راست وارد می‌شود و ماه فعلی به چپ می‌رود
                                 (slideInHorizontally(move) { it } + fadeIn(fadeInSpec)) togetherWith
                                     (slideOutHorizontally(move) { -it } + fadeOut(fadeOutSpec))
+                            } else {
+                                (slideInHorizontally(move) { -it } + fadeIn(fadeInSpec)) togetherWith
+                                    (slideOutHorizontally(move) { it } + fadeOut(fadeOutSpec))
                             }
                         }
                     ) { m ->

@@ -20,7 +20,10 @@ val themes = listOf(
     ThemeSpec("اقیانوس", Color(0xFF0E7490), Color(0xFF0284C7), Color(0xFF14B8A6)),
     ThemeSpec("زمرد", Color(0xFF047857), Color(0xFF16A34A), Color(0xFFCA8A04)),
     ThemeSpec("غروب", Color(0xFFEA580C), Color(0xFFE11D48), Color(0xFF7C3AED)),
-    ThemeSpec("رزگلد", Color(0xFFBE185D), Color(0xFF9D174D), Color(0xFFB45309))
+    ThemeSpec("رزگلد", Color(0xFFBE185D), Color(0xFF9D174D), Color(0xFFB45309)),
+    ThemeSpec("بنفش", Color(0xFF7C3AED), Color(0xFFA855F7), Color(0xFFEC4899)),
+    ThemeSpec("یاقوت", Color(0xFFDC2626), Color(0xFFEF4444), Color(0xFFF97316)),
+    ThemeSpec("شب", Color(0xFF475569), Color(0xFF64748B), Color(0xFF38BDF8))
 )
 
 private fun Color.mix(other: Color, f: Float): Color = Color(
