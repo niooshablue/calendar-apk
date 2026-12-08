@@ -1,5 +1,9 @@
 package ir.niooshablue.calendarapk.ui
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -171,12 +175,18 @@ fun EventsPanel(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val today = remember { Jalali.today() }
-    val rows = remember(events, query, holidaysEnabled, lunarOffset, today) {
-        buildRows(events, query, holidaysEnabled, lunarOffset, today)
+    // ساخت فهرست (رخدادهای ۳ سال آینده + تعطیلات) سنگین است؛ در پس‌زمینه انجام می‌شود
+    // تا باز شدن برنامه و تایپ در جستجو روان بماند
+    val rowsOrNull by produceState<List<RowItem>?>(initialValue = null, events, query, holidaysEnabled, lunarOffset, today) {
+        value = withContext(Dispatchers.Default) {
+            buildRows(events, query, holidaysEnabled, lunarOffset, today)
+        }
     }
+    val loading = rowsOrNull == null
+    val rows = rowsOrNull ?: emptyList()
     val listState = rememberLazyListState()
 
-    LaunchedEffect(scrollRequest) {
+    LaunchedEffect(scrollRequest, rows.isNotEmpty()) {
         val req = scrollRequest ?: return@LaunchedEffect
         val targetKey = Recurrence.sortKey(req.first)
         val idx = rows.indexOfFirst { it.sortKey >= targetKey }
@@ -236,7 +246,9 @@ fun EventsPanel(
                 focusedContainerColor = MaterialTheme.colorScheme.surface
             )
         )
-        if (rows.isEmpty()) {
+        if (loading) {
+            Spacer(Modifier.weight(1f))
+        } else if (rows.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

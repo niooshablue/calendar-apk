@@ -1,8 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">تقویم شمسی</string>
     <string name="widget_title">تقویم امروز</string>
     <string name="widget_no_events">رویدادی برای امروز ثبت نشده است</string>
-    <string name="widget_home_events">رویدادهای نزدیک</string>
+    <string name="widget_no_upcoming">رویداد نزدیکی ندارید</string>
+    <string name="widget_home_events">رویدادهای پیش رو</string>
     <string name="widget_home_tasks">کارهای در انتظار</string>
     <string name="widget_no_tasks">کاری برای انجام نیست</string>
+    <string name="widget_desc_today">تاریخ امروز با رویدادهای روز</string>
+    <string name="widget_desc_agenda">رویدادهای پیش رو و کارهای در انتظار</string>
+    <string name="widget_desc_month">تقویم ماهانه با امکان رفتن به ماه قبل و بعد</string>
+    <string name="widget_desc_clock">ساعت عقربه‌ای با تاریخ شمسی</string>
+    <string name="widget_desc_compact">تاریخ امروز در یک نوار کوچک</string>
 </resources>

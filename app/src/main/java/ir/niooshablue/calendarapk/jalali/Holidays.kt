@@ -39,7 +39,35 @@ object Holidays {
      * یک یا دو روز با تقویم رسمی اختلاف داشته باشد، کاربر می‌تواند
      * تعطیلات قمری را ۱ یا ۲ روز عقب/جلو کند.
      */
+    // کش نتایج: محاسبه تقویم قمری (HijrahChronology) کند است و در هر بار رسم تقویم تکرار می‌شد
+    private const val NONE = "\u0000"
+    private val cache = java.util.concurrent.ConcurrentHashMap<Long, String>()
+
+    /** بارگذاری داده‌های تقویم قمری و ماه‌های اطراف امروز در پس‌زمینه، تا باز شدن برنامه کند نشود */
+    fun warmUp(lunarOffset: Int) {
+        try {
+            val t = Jalali.today()
+            var y = t.jy
+            var m = t.jm - 1
+            if (m < 1) { m = 12; y-- }
+            repeat(3) {
+                for (d in 1..Jalali.monthLength(y, m)) of(y, m, d, lunarOffset)
+                m++
+                if (m > 12) { m = 1; y++ }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     fun of(jy: Int, jm: Int, jd: Int, lunarOffset: Int = 0): String? {
+        val key = ((jy * 100L + jm) * 100L + jd) * 10L + (lunarOffset + 5)
+        cache[key]?.let { return if (it == NONE) null else it }
+        val r = compute(jy, jm, jd, lunarOffset)
+        cache[key] = r ?: NONE
+        return r
+    }
+
+    private fun compute(jy: Int, jm: Int, jd: Int, lunarOffset: Int): String? {
         solar[jm]?.get(jd)?.let { return it }
         try {
             val g = Jalali.toGregorian(jy, jm, jd)

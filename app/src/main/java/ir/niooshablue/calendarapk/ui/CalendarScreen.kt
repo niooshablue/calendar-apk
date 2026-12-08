@@ -93,7 +93,10 @@ import ir.niooshablue.calendarapk.jalali.Holidays
 import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
+import ir.niooshablue.calendarapk.nav.AppNav
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -151,7 +154,9 @@ fun CalendarScreen(
     vm: AppViewModel,
     pad: PaddingValues,
     holidaysEnabled: Boolean,
-    lunarOffset: Int = 0
+    lunarOffset: Int = 0,
+    navRequest: AppNav.Request? = null,
+    onNavHandled: (AppNav.Request) -> Unit = {}
 ) {
     val events by vm.events.collectAsState()
     val today = remember { Jalali.today() }
@@ -184,6 +189,34 @@ fun CalendarScreen(
             if (!first) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             first = false
         }
+    }
+
+    // باز شدن از نوتیفیکیشن یا ویجت: رفتن به تاریخ و نمایش همان رویداد
+    LaunchedEffect(navRequest) {
+        val req = navRequest ?: return@LaunchedEffect
+        req.date?.let { d ->
+            selected = d
+            scrollRequest = d to ((scrollRequest?.second ?: 0) + 1)
+            launch { pagerState.animateScrollToPage(monthToPage(d)) }
+        }
+        if (req.eventId != 0L) {
+            // ممکن است فهرست رویدادها هنوز از دیتابیس نرسیده باشد
+            val event = withTimeoutOrNull(4_000L) {
+                snapshotFlow { events }.first { list -> list.any { it.id == req.eventId } }
+            }?.firstOrNull { it.id == req.eventId }
+            if (event != null) {
+                val occ = req.date ?: JDate(event.jy, event.jm, event.jd)
+                if (req.date == null) {
+                    selected = occ
+                    scrollRequest = occ to ((scrollRequest?.second ?: 0) + 1)
+                    launch { pagerState.animateScrollToPage(monthToPage(occ)) }
+                }
+                editorState = EditorState(event, false, occ)
+            }
+        } else if (req.newEvent) {
+            editorState = EditorState(newEventTemplate(req.date ?: today), true, null)
+        }
+        onNavHandled(req)
     }
 
     fun goToMonth(m: JDate) {

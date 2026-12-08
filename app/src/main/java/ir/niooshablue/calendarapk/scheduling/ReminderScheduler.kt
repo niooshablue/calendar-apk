@@ -95,6 +95,10 @@ object ReminderScheduler {
                         .putExtra("code", code)
                         .putExtra("title", title)
                         .putExtra("text", text)
+                        .putExtra("eventId", e.id)
+                        .putExtra("jy", occ.jy)
+                        .putExtra("jm", occ.jm)
+                        .putExtra("jd", occ.jd)
                     val pi = PendingIntent.getBroadcast(
                         context, code, intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

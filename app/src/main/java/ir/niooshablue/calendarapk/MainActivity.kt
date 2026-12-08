@@ -1,6 +1,7 @@
 package ir.niooshablue.calendarapk
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -35,7 +36,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ir.niooshablue.calendarapk.notifications.Notifier
+import androidx.compose.runtime.collectAsState
+import ir.niooshablue.calendarapk.nav.AppNav
+import ir.niooshablue.calendarapk.widget.Widgets
 import ir.niooshablue.calendarapk.ui.CalendarScreen
 import ir.niooshablue.calendarapk.ui.SettingsScreen
 import ir.niooshablue.calendarapk.ui.TasksScreen
@@ -48,7 +51,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Notifier.ensure(this)
+        // باز شدن از نوتیفیکیشن یا ویجت (فقط بار اول، نه بعد از چرخش صفحه)
+        if (savedInstanceState == null) AppNav.handle(intent)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 val context = LocalContext.current
@@ -68,15 +72,23 @@ class MainActivity : ComponentActivity() {
                         onHolidaysChange = {
                             holidaysEnabled = it
                             HolidayStore.set(context, it)
+                            Widgets.refreshAll(context)
                         },
                         onLunarOffsetChange = {
                             lunarOffset = it
                             HolidayStore.setLunarOffset(context, it)
+                            Widgets.refreshAll(context)
                         }
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AppNav.handle(intent)
     }
 }
 
@@ -107,6 +119,13 @@ private fun AppRoot(
     onLunarOffsetChange: (Int) -> Unit
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val nav by AppNav.requests.collectAsState()
+    LaunchedEffect(nav) {
+        val req = nav ?: return@LaunchedEffect
+        tab = req.tab
+        // درخواست‌های تب تقویم را خود صفحهٔ تقویم مصرف می‌کند
+        if (req.tab != AppNav.TAB_CALENDAR) AppNav.consume(req)
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -134,7 +153,14 @@ private fun AppRoot(
     ) { pad ->
         Crossfade(targetState = tab, label = "tabs") { t ->
             when (t) {
-                0 -> CalendarScreen(vm, pad, holidaysEnabled, lunarOffset)
+                0 -> CalendarScreen(
+                    vm = vm,
+                    pad = pad,
+                    holidaysEnabled = holidaysEnabled,
+                    lunarOffset = lunarOffset,
+                    navRequest = nav?.takeIf { it.tab == AppNav.TAB_CALENDAR },
+                    onNavHandled = { AppNav.consume(it) }
+                )
                 1 -> TasksScreen(vm, pad)
                 else -> SettingsScreen(
                     vm = vm,

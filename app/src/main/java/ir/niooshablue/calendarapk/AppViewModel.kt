@@ -83,6 +83,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val b = list.firstOrNull { it.id == idB } ?: return@launch
         taskDao.upsert(a.copy(sortOrder = b.sortOrder))
         taskDao.upsert(b.copy(sortOrder = a.sortOrder))
+        Widgets.refreshAll(getApplication())
     }
 
     fun exportEvents(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
