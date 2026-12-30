@@ -363,7 +363,7 @@ fun EventEditorDialog(
                     }
                     Button(
                         onClick = { onSave(current()) },
-                        enabled = effectiveTitle().isNotBlank(),
+                        enabled = title.trim().isNotBlank(),
                         modifier = Modifier.weight(1f)
                     ) { Text("ذخیره") }
                 }
