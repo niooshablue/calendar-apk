@@ -54,6 +54,7 @@ import ir.niooshablue.calendarapk.ui.SettingsScreen
 import ir.niooshablue.calendarapk.ui.TasksScreen
 import ir.niooshablue.calendarapk.ui.theme.CalendarTheme
 import ir.niooshablue.calendarapk.ui.theme.HolidayStore
+import ir.niooshablue.calendarapk.ui.theme.OccasionStore
 import ir.niooshablue.calendarapk.ui.theme.ThemeStore
 
 class MainActivity : ComponentActivity() {
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 var themeIndex by rememberSaveable { mutableIntStateOf(ThemeStore.get(context)) }
                 var holidaysEnabled by rememberSaveable { mutableStateOf(HolidayStore.get(context)) }
                 var lunarOffset by rememberSaveable { mutableIntStateOf(HolidayStore.getLunarOffset(context)) }
+                var occasionsEnabled by rememberSaveable { mutableStateOf(OccasionStore.get(context)) }
                 CalendarTheme(themeIndex) {
                     NotificationPermissionRequester()
                     AppRoot(
@@ -87,6 +89,12 @@ class MainActivity : ComponentActivity() {
                         onLunarOffsetChange = {
                             lunarOffset = it
                             HolidayStore.setLunarOffset(context, it)
+                            Widgets.refreshAll(context)
+                        },
+                        occasionsEnabled = occasionsEnabled,
+                        onOccasionsChange = {
+                            occasionsEnabled = it
+                            OccasionStore.set(context, it)
                             Widgets.refreshAll(context)
                         }
                     )
@@ -124,9 +132,11 @@ private fun AppRoot(
     themeIndex: Int,
     holidaysEnabled: Boolean,
     lunarOffset: Int,
+    occasionsEnabled: Boolean,
     onThemeChange: (Int) -> Unit,
     onHolidaysChange: (Boolean) -> Unit,
-    onLunarOffsetChange: (Int) -> Unit
+    onLunarOffsetChange: (Int) -> Unit,
+    onOccasionsChange: (Boolean) -> Unit
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val nav by AppNav.requests.collectAsState()
@@ -189,6 +199,7 @@ private fun AppRoot(
                     pad = pad,
                     holidaysEnabled = holidaysEnabled,
                     lunarOffset = lunarOffset,
+                    occasionsEnabled = occasionsEnabled,
                     navRequest = nav?.takeIf { it.tab == AppNav.TAB_CALENDAR },
                     onNavHandled = { AppNav.consume(it) }
                 )
@@ -201,7 +212,9 @@ private fun AppRoot(
                     holidaysEnabled = holidaysEnabled,
                     onHolidaysChange = onHolidaysChange,
                     lunarOffset = lunarOffset,
-                    onLunarOffsetChange = onLunarOffsetChange
+                    onLunarOffsetChange = onLunarOffsetChange,
+                    occasionsEnabled = occasionsEnabled,
+                    onOccasionsChange = onOccasionsChange
                 )
             }
         }

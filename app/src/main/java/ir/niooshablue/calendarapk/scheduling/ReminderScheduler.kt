@@ -78,7 +78,6 @@ object ReminderScheduler {
         val typeInfo = when (e.eventType) {
             EventType.COURT -> if (e.courtBranch.isNotBlank()) " • شعبه ${e.courtBranch}" else ""
             EventType.APPEAL -> if (e.caseNumber.isNotBlank()) " • پرونده ${e.caseNumber}" else ""
-            EventType.EXAM -> if (e.courseName.isNotBlank()) " • درس ${e.courseName}" else ""
             else -> ""
         }
         val occs = Recurrence.occurrences(e, today, horizon)

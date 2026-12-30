@@ -134,3 +134,19 @@ object HolidayStore {
             .apply()
     }
 }
+
+object OccasionStore {
+    private const val FILE = "settings"
+    private const val KEY = "occasions"
+
+    fun get(context: Context): Boolean = context
+        .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        .getBoolean(KEY, true)
+
+    fun set(context: Context, value: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY, value)
+            .apply()
+    }
+}

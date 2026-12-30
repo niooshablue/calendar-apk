@@ -7,12 +7,10 @@ object EventType {
     const val NORMAL = "normal"
     const val COURT = "court"
     const val APPEAL = "appeal"
-    const val EXAM = "exam"
 
     fun label(t: String): String = when (t) {
         COURT -> "جلسه دادگاه"
         APPEAL -> "تجدیدنظرخواهی"
-        EXAM -> "امتحان"
         else -> "عادی"
     }
 }

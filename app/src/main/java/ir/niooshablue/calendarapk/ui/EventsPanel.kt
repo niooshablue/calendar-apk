@@ -62,6 +62,7 @@ import ir.niooshablue.calendarapk.data.EventType
 import ir.niooshablue.calendarapk.data.RepeatType
 import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.jalali.Holidays
+import ir.niooshablue.calendarapk.jalali.Occasions
 import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
@@ -82,6 +83,7 @@ private sealed class RowItem {
         val d: JDate,
         val text: String,
         val holiday: String?,
+        val occasion: String?,
         val count: Int
     ) : RowItem()
 
@@ -96,7 +98,7 @@ private sealed class RowItem {
 private fun matchesQuery(e: EventEntity, q: String): Boolean =
     q.isBlank() || listOf(
         e.title, e.description, e.location, e.caseNumber,
-        e.client, e.caseSubject, e.courtBranch, e.rulingDate, e.courseName
+        e.client, e.caseSubject, e.courtBranch, e.rulingDate
     ).any { it.contains(q, ignoreCase = true) }
 
 private fun buildRows(
@@ -104,6 +106,7 @@ private fun buildRows(
     query: String,
     holidaysEnabled: Boolean,
     lunarOffset: Int,
+    occasionsEnabled: Boolean,
     today: JDate
 ): List<RowItem> {
     val filtered = events.filter { matchesQuery(it, query) }
@@ -147,12 +150,14 @@ private fun buildRows(
         val dayKey = "${d.jy}-${d.jm}-${d.jd}"
         if (dayKey != lastDay) {
             val holiday = if (holidaysEnabled) Holidays.of(d.jy, d.jm, d.jd, lunarOffset) else null
+            val occasion = if (occasionsEnabled) Occasions.of(d.jm, d.jd) else null
             rows += RowItem.Day(
                 "d$dayKey",
                 Recurrence.sortKey(d),
                 d,
                 "${Jalali.weekdayName(d.jy, d.jm, d.jd)} ${d.jd.toFa()} ${Jalali.monthNames[d.jm - 1]}",
                 holiday,
+                occasion,
                 dayCounts[dayKey] ?: 0
             )
             lastDay = dayKey
@@ -169,6 +174,7 @@ fun EventsPanel(
     scrollRequest: Pair<JDate, Int>?,
     holidaysEnabled: Boolean,
     lunarOffset: Int,
+    occasionsEnabled: Boolean,
     onEdit: (EventEntity, JDate) -> Unit,
     onCopy: (EventEntity) -> Unit,
     onDelete: (EventEntity, JDate) -> Unit
@@ -177,9 +183,9 @@ fun EventsPanel(
     val today = remember { Jalali.today() }
     // ساخت فهرست (رخدادهای ۳ سال آینده + تعطیلات) سنگین است؛ در پس‌زمینه انجام می‌شود
     // تا باز شدن برنامه و تایپ در جستجو روان بماند
-    val rowsOrNull by produceState<List<RowItem>?>(initialValue = null, events, query, holidaysEnabled, lunarOffset, today) {
+    val rowsOrNull by produceState<List<RowItem>?>(initialValue = null, events, query, holidaysEnabled, lunarOffset, occasionsEnabled, today) {
         value = withContext(Dispatchers.Default) {
-            buildRows(events, query, holidaysEnabled, lunarOffset, today)
+            buildRows(events, query, holidaysEnabled, lunarOffset, occasionsEnabled, today)
         }
     }
     val loading = rowsOrNull == null
@@ -321,6 +327,16 @@ private fun DayHeader(item: RowItem.Day) {
                 color = MaterialTheme.colorScheme.error,
                 fontSize = 11.sp
             )
+        } else if (item.occasion != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                item.occasion,
+                color = MaterialTheme.colorScheme.tertiary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
         }
         Spacer(Modifier.weight(1f))
         Text(
@@ -386,7 +402,6 @@ private fun LazyItemScope.EventRow(
                     when (e.eventType) {
                         EventType.COURT -> TypeBadge("جلسه دادگاه")
                         EventType.APPEAL -> TypeBadge("تجدیدنظرخواهی")
-                        EventType.EXAM -> TypeBadge("امتحان")
                         else -> {}
                     }
                 }
@@ -428,7 +443,6 @@ private fun LazyItemScope.EventRow(
                     )
                 }
                 val fields = buildList {
-                    if (e.eventType == EventType.EXAM && e.courseName.isNotBlank()) add("درس: " + e.courseName)
                     if (e.courtBranch.isNotBlank()) add("شعبه: " + e.courtBranch)
                     if (e.caseNumber.isNotBlank()) add("پرونده: " + e.caseNumber)
                     if (e.client.isNotBlank()) add("موکل: " + e.client)

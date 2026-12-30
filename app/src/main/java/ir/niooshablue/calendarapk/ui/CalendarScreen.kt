@@ -90,6 +90,7 @@ import ir.niooshablue.calendarapk.data.EventEntity
 import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.data.RepeatType
 import ir.niooshablue.calendarapk.jalali.Holidays
+import ir.niooshablue.calendarapk.jalali.Occasions
 import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
@@ -155,6 +156,7 @@ fun CalendarScreen(
     pad: PaddingValues,
     holidaysEnabled: Boolean,
     lunarOffset: Int = 0,
+    occasionsEnabled: Boolean = true,
     navRequest: AppNav.Request? = null,
     onNavHandled: (AppNav.Request) -> Unit = {}
 ) {
@@ -329,6 +331,7 @@ fun CalendarScreen(
                     today = today,
                     holidaysEnabled = holidaysEnabled,
                     lunarOffset = lunarOffset,
+                    occasionsEnabled = occasionsEnabled,
                     expanded = weekF,
                     full = fullF,
                     weekIndex = weekIndexFor(m),
@@ -348,6 +351,7 @@ fun CalendarScreen(
                 scrollRequest = scrollRequest,
                 holidaysEnabled = holidaysEnabled,
                 lunarOffset = lunarOffset,
+                occasionsEnabled = occasionsEnabled,
                 onEdit = { e, d -> editorState = EditorState(e, false, d) },
                 onCopy = { e ->
                     editorState = EditorState(
@@ -625,6 +629,7 @@ fun MonthGrid(
     today: JDate,
     holidaysEnabled: Boolean,
     lunarOffset: Int,
+    occasionsEnabled: Boolean,
     expanded: Float,
     full: Float,
     weekIndex: Int,
@@ -646,6 +651,12 @@ fun MonthGrid(
         if (!holidaysEnabled) emptyMap()
         else (1..len).mapNotNull { d ->
             Holidays.of(month.jy, month.jm, d, lunarOffset)?.let { d to it }
+        }.toMap()
+    }
+    val occasionMap = remember(month, occasionsEnabled) {
+        if (!occasionsEnabled) emptyMap()
+        else (1..len).mapNotNull { d ->
+            Occasions.of(month.jm, d)?.let { d to it }
         }.toMap()
     }
     val gregorianDays = remember(month) {
@@ -681,6 +692,7 @@ fun MonthGrid(
                             selected = selected,
                             today = today,
                             holiday = holidayMap[day],
+                            occasion = occasionMap[day],
                             full = full,
                             circle = (rowH - 10.dp).coerceIn(24.dp, 34.dp),
                             onSelect = onSelect
@@ -703,6 +715,7 @@ fun RowScope.DayCell(
     selected: JDate,
     today: JDate,
     holiday: String?,
+    occasion: String?,
     full: Float,
     circle: Dp = 34.dp,
     onSelect: (JDate) -> Unit
@@ -806,6 +819,18 @@ fun RowScope.DayCell(
                     textAlign = TextAlign.Center,
                     fontWeight = FontWeight.Medium,
                     color = scheme.error,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+                )
+            } else if (occasion != null) {
+                Text(
+                    occasion,
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.tertiary,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
                 )
             }

@@ -1,6 +1,5 @@
 package ir.niooshablue.calendarapk.ui
 
-import androidx.compose.material.icons.filled.CalendarMonth
 
 import androidx.compose.foundation.layout.widthIn
 
@@ -77,7 +76,6 @@ fun EventEditorDialog(
     var client by remember { mutableStateOf(initial.client) }
     var caseSubject by remember { mutableStateOf(initial.caseSubject) }
     var rulingDate by remember { mutableStateOf(initial.rulingDate) }
-    var courseName by remember { mutableStateOf(initial.courseName) }
     var date by remember { mutableStateOf(JDate(initial.jy, initial.jm, initial.jd)) }
     var hour by remember { mutableIntStateOf(initial.hour) }
     var minute by remember { mutableIntStateOf(initial.minute) }
@@ -99,13 +97,8 @@ fun EventEditorDialog(
     var showCustomTime by remember { mutableStateOf(false) }
     var customDate by remember { mutableStateOf(Jalali.today()) }
 
-    // برای امتحان، اگر عنوان خالی بماند از نام درس ساخته می‌شود
-    fun effectiveTitle(): String = title.trim().ifBlank {
-        if (eventType == EventType.EXAM && courseName.isNotBlank()) "امتحان " + courseName.trim() else ""
-    }
-
     fun current(): EventEntity = initial.copy(
-        title = effectiveTitle(),
+        title = title.trim(),
         description = description.trim(),
         location = location.trim(),
         eventType = eventType,
@@ -114,7 +107,6 @@ fun EventEditorDialog(
         client = client.trim(),
         caseSubject = caseSubject.trim(),
         rulingDate = rulingDate.trim(),
-        courseName = if (eventType == EventType.EXAM) courseName.trim() else initial.courseName,
         jy = date.jy,
         jm = date.jm,
         jd = date.jd,
@@ -187,33 +179,6 @@ fun EventEditorDialog(
                             selected = eventType == EventType.APPEAL,
                             onClick = { eventType = EventType.APPEAL },
                             label = { Text("تجدیدنظرخواهی") }
-                        )
-                        FilterChip(
-                            selected = eventType == EventType.EXAM,
-                            onClick = { eventType = EventType.EXAM },
-                            label = { Text("امتحان") }
-                        )
-                    }
-                    if (eventType == EventType.EXAM) {
-                        OutlinedTextField(
-                            value = courseName,
-                            onValueChange = { courseName = it },
-                            label = { Text("نام درس") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = Jalali.format(date),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("تاریخ امتحان") },
-                            trailingIcon = {
-                                IconButton(onClick = { showDatePicker = true }) {
-                                    Icon(Icons.Filled.CalendarMonth, contentDescription = "انتخاب تاریخ امتحان")
-                                }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     if (eventType == EventType.COURT || eventType == EventType.APPEAL) {

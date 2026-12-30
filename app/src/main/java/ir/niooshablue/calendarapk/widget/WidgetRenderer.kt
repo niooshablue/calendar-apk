@@ -20,12 +20,17 @@ import ir.niooshablue.calendarapk.data.Recurrence
 import ir.niooshablue.calendarapk.data.TaskEntity
 import ir.niooshablue.calendarapk.data.TaskStatus
 import ir.niooshablue.calendarapk.jalali.Holidays
+import ir.niooshablue.calendarapk.jalali.Occasions
 import ir.niooshablue.calendarapk.jalali.JDate
 import ir.niooshablue.calendarapk.jalali.Jalali
 import ir.niooshablue.calendarapk.jalali.toFa
 import ir.niooshablue.calendarapk.nav.AppNav
+import ir.niooshablue.calendarapk.prayer.Cities
+import ir.niooshablue.calendarapk.prayer.PrayerStore
+import ir.niooshablue.calendarapk.prayer.PrayerTimes
 import ir.niooshablue.calendarapk.ui.formatTime
 import ir.niooshablue.calendarapk.ui.theme.HolidayStore
+import ir.niooshablue.calendarapk.ui.theme.OccasionStore
 
 /** داده‌های مشترک یک دور به‌روزرسانی ویجت‌ها — یک بار از دیتابیس خوانده می‌شود */
 internal class WidgetData(
@@ -33,11 +38,16 @@ internal class WidgetData(
     val events: List<EventEntity>,
     val tasks: List<TaskEntity>,
     val style: WidgetStyle,
+    val prayer: PrayerTimes.Times,
     private val holidaysEnabled: Boolean,
-    private val lunarOffset: Int
+    private val lunarOffset: Int,
+    private val occasionsEnabled: Boolean
 ) {
     fun holiday(d: JDate): String? =
         if (holidaysEnabled) Holidays.of(d.jy, d.jm, d.jd, lunarOffset) else null
+
+    fun occasion(d: JDate): String? =
+        if (occasionsEnabled) Occasions.of(d.jm, d.jd) else null
 
     /** رخدادهای رویدادها از تاریخ from تا to، مرتب‌شده */
     fun occurrences(from: JDate, to: JDate): List<Pair<EventEntity, JDate>> =
@@ -53,13 +63,16 @@ internal class WidgetData(
     companion object {
         suspend fun load(context: Context): WidgetData {
             val db = AppDatabase.get(context)
+            val today = Jalali.today()
             return WidgetData(
-                today = Jalali.today(),
+                today = today,
                 events = db.eventDao().allOnce(),
                 tasks = db.taskDao().allOnce(),
                 style = WidgetStyleStore.get(context),
+                prayer = PrayerTimes.compute(today, Cities.all[PrayerStore.getCityIndex(context)]),
                 holidaysEnabled = HolidayStore.get(context),
-                lunarOffset = HolidayStore.getLunarOffset(context)
+                lunarOffset = HolidayStore.getLunarOffset(context),
+                occasionsEnabled = OccasionStore.get(context)
             )
         }
     }
@@ -179,6 +192,9 @@ internal object WidgetRenderer {
         rv.setTextViewText(R.id.td_holiday, holiday ?: "")
         rv.setTextColor(R.id.td_holiday, s.holiday)
         rv.setViewVisibility(R.id.td_holiday, if (holiday != null) View.VISIBLE else View.GONE)
+        rv.setTextViewText(R.id.td_prayer, PrayerTimes.summary(data.prayer))
+        rv.setTextColor(R.id.td_prayer, s.textSecondary)
+        rv.setViewVisibility(R.id.td_prayer, View.VISIBLE)
         rv.setInt(R.id.td_divider, "setImageAlpha", 0)
         rv.setInt(R.id.td_divider, "setBackgroundColor", s.divider)
 
@@ -214,8 +230,16 @@ internal object WidgetRenderer {
         rv.setTextViewText(R.id.ag_title, "${Jalali.weekdayName(t.jy, t.jm, t.jd)}، ${Jalali.monthTitle(t.jy, t.jm)}")
         rv.setTextColor(R.id.ag_title, s.textPrimary)
         val holiday = data.holiday(t)?.takeIf { it != "جمعه" }
-        rv.setTextViewText(R.id.ag_sub, holiday ?: gregorianText(t))
-        rv.setTextColor(R.id.ag_sub, if (holiday != null) s.holiday else s.textMuted)
+        val occasion = data.occasion(t)
+        rv.setTextViewText(R.id.ag_sub, holiday ?: occasion ?: gregorianText(t))
+        rv.setTextColor(R.id.ag_sub, when {
+            holiday != null -> s.holiday
+            occasion != null -> s.accentOnBg
+            else -> s.textMuted
+        })
+        rv.setTextViewText(R.id.ag_prayer, PrayerTimes.summary(data.prayer))
+        rv.setTextColor(R.id.ag_prayer, s.textSecondary)
+        rv.setViewVisibility(R.id.ag_prayer, View.VISIBLE)
         rv.setInt(R.id.ag_add, "setColorFilter", s.textPrimary)
         rv.setInt(R.id.ag_add, "setBackgroundResource", if (s.isLight) R.drawable.widget_pill_dark else R.drawable.widget_pill)
         rv.setTextColor(R.id.ag_events_label, s.accentOnBg)
@@ -353,6 +377,9 @@ internal object WidgetRenderer {
         rv.setTextViewText(R.id.clock_holiday, holiday ?: "")
         rv.setTextColor(R.id.clock_holiday, s.holiday)
         rv.setViewVisibility(R.id.clock_holiday, if (holiday != null) View.VISIBLE else View.GONE)
+        rv.setTextViewText(R.id.clock_prayer, PrayerTimes.summary(data.prayer))
+        rv.setTextColor(R.id.clock_prayer, s.textSecondary)
+        rv.setViewVisibility(R.id.clock_prayer, View.VISIBLE)
         rv.setOnClickPendingIntent(R.id.widget_root, openApp(context, 9_500, date = t))
         manager.updateAppWidget(id, rv)
     }

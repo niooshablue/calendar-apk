@@ -72,6 +72,16 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:visibility="gone" />
+        <TextView
+            android:id="@+id/td_prayer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textColor="#B3FFFFFF"
+            android:textSize="11sp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone" />
         <ImageView
             android:id="@+id/td_divider"
             android:layout_width="match_parent"

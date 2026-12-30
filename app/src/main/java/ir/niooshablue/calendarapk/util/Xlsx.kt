@@ -22,7 +22,7 @@ object ExcelHelper {
     val HEADERS = listOf(
         "عنوان", "توضیح", "مکان", "تاریخ", "ساعت", "رنگ", "نوع",
         "شماره پرونده", "شعبه", "موکل", "موضوع پرونده", "تاریخ ابلاغ رای",
-        "تکرار", "پایان تکرار", "نام درس"
+        "تکرار", "پایان تکرار"
     )
 
     private fun two(n: Int): String = String.format(Locale.US, "%02d", n)
@@ -59,8 +59,7 @@ object ExcelHelper {
         e.caseSubject,
         e.rulingDate,
         RepeatType.label(e.repeatType),
-        if (e.repeatEndJy == 0) "" else "${e.repeatEndJy}/${two(e.repeatEndJm)}/${two(e.repeatEndJd)}",
-        e.courseName
+        if (e.repeatEndJy == 0) "" else "${e.repeatEndJy}/${two(e.repeatEndJm)}/${two(e.repeatEndJd)}"
     )
 
     fun export(events: List<EventEntity>, out: OutputStream) {
@@ -221,7 +220,6 @@ object ExcelHelper {
         val eventType = when {
             typeText.contains("دادگاه") -> EventType.COURT
             typeText.contains("تجدیدنظر") -> EventType.APPEAL
-            typeText.contains("امتحان") -> EventType.EXAM
             else -> EventType.NORMAL
         }
         val repeatText = row["تکرار"] ?: ""
@@ -251,7 +249,6 @@ object ExcelHelper {
             client = (row["موکل"] ?: "").trim(),
             caseSubject = (row["موضوع پرونده"] ?: "").trim(),
             rulingDate = (row["تاریخ ابلاغ رای"] ?: "").trim(),
-            courseName = (row["نام درس"] ?: "").trim(),
             repeatType = repeatType,
             repeatEndJy = end?.jy ?: 0,
             repeatEndJm = end?.jm ?: 0,

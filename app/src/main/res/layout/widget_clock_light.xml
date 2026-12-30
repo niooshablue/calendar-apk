@@ -45,6 +45,16 @@
             android:textSize="12sp"
             android:maxLines="1" />
         <TextView
+            android:id="@+id/clock_prayer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="#FF9CA3AF"
+            android:textSize="10sp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone" />
+        <TextView
             android:id="@+id/clock_holiday"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

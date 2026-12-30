@@ -22,9 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,11 +38,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.niooshablue.calendarapk.AppViewModel
 import ir.niooshablue.calendarapk.jalali.toFa
+import ir.niooshablue.calendarapk.prayer.Cities
+import ir.niooshablue.calendarapk.prayer.PrayerStore
+import ir.niooshablue.calendarapk.prayer.PrayerTimes
 import ir.niooshablue.calendarapk.ui.theme.themes
 import ir.niooshablue.calendarapk.util.ExcelHelper
 
@@ -62,7 +71,9 @@ fun SettingsScreen(
     holidaysEnabled: Boolean,
     onHolidaysChange: (Boolean) -> Unit,
     lunarOffset: Int,
-    onLunarOffsetChange: (Int) -> Unit
+    onLunarOffsetChange: (Int) -> Unit,
+    occasionsEnabled: Boolean,
+    onOccasionsChange: (Boolean) -> Unit
 ) {
     val message by vm.message.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -221,6 +232,31 @@ fun SettingsScreen(
                 }
             }
 
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "مناسبت‌های تقویم",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "نمایش مناسبت‌های تقویم شمسی روی روزها (مثل روز پزشک و روز حافظ)",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = occasionsEnabled, onCheckedChange = onOccasionsChange)
+                    }
+                }
+            }
+
+            PrayerTimesCard()
+
             WidgetSettingsCard()
 
             Card(
@@ -294,6 +330,142 @@ fun SettingsScreen(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+}
+
+@Composable
+private fun PrayerTimesCard() {
+    val context = LocalContext.current
+    var cityIndex by remember { mutableStateOf(PrayerStore.getCityIndex(context)) }
+    var showCityDialog by remember { mutableStateOf(false) }
+    val times = remember(cityIndex) { PrayerTimes.computeToday(Cities.all[cityIndex]) }
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "اوقات شرعی",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                // انتخاب شهر
+                Surface(
+                    onClick = { showCityDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(Cities.name(cityIndex), fontWeight = FontWeight.SemiBold)
+                        Icon(
+                            Icons.Filled.ArrowDropDown,
+                            contentDescription = "انتخاب شهر"
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.size(12.dp))
+            val items = listOf(
+                "اذان صبح" to times.fajr,
+                "طلوع آفتاب" to times.sunrise,
+                "اذان ظهر" to times.dhuhr,
+                "اذان عصر" to times.asr,
+                "غروب آفتاب" to times.sunset,
+                "اذان مغرب" to times.maghrib,
+                "اذان عشا" to times.isha,
+                "نیمه‌شب شرعی" to times.midnight
+            )
+            items.chunked(2).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth()) {
+                    rowItems.forEach { (label, hour) ->
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                label,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                PrayerTimes.fmt(hour),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCityDialog) {
+        AlertDialog(
+            onDismissRequest = { showCityDialog = false },
+            title = { Text("انتخاب شهر") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Cities.all.forEachIndexed { i, c ->
+                        val selected = i == cityIndex
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                    else Color.Transparent
+                                )
+                                .clickable {
+                                    cityIndex = i
+                                    PrayerStore.setCityIndex(context, i)
+                                    showCityDialog = false
+                                }
+                                .padding(horizontal = 10.dp, vertical = 11.dp)
+                        ) {
+                            Text(
+                                c.name,
+                                fontSize = 15.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (selected) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = "انتخاب‌شده",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCityDialog = false }) { Text("بستن") }
+            }
         )
     }
 }
